@@ -113,6 +113,22 @@ public class Settings {
         p.edit().putBoolean("web_search", value).apply();
     }
 
+    public boolean isAdbAgentEnabled() {
+        return p.getBoolean("adb_agent_enabled", false);
+    }
+
+    public void setAdbAgentEnabled(boolean value) {
+        p.edit().putBoolean("adb_agent_enabled", value).apply();
+    }
+
+    public boolean isDeviceContextEnabled() {
+        return p.getBoolean("device_context_enabled", true);
+    }
+
+    public void setDeviceContextEnabled(boolean value) {
+        p.edit().putBoolean("device_context_enabled", value).apply();
+    }
+
     public String getModel() {
         String v = s("ds_model", DEFAULT_DS_MODEL).trim();
         // Migrate names used by older builds of this app to the current V4 API.

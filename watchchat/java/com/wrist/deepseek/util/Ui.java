@@ -134,7 +134,7 @@ public final class Ui {
     public static void copy(Context c, String text) {
         ClipboardManager cm = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText("DeepSeek", text));
+            cm.setPrimaryClip(ClipData.newPlainText("Kei", text));
             toast(c, "已复制");
         }
     }

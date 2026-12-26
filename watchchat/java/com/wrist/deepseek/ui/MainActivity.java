@@ -36,10 +36,12 @@ import android.widget.TextView;
 
 import com.wrist.deepseek.App;
 import com.wrist.deepseek.R;
+import com.wrist.deepseek.core.AdbShellClient;
 import com.wrist.deepseek.core.AsrClient;
 import com.wrist.deepseek.core.AudioRecorder;
 import com.wrist.deepseek.core.ChatStore;
 import com.wrist.deepseek.core.Conversation;
+import com.wrist.deepseek.core.DeviceContextProvider;
 import com.wrist.deepseek.core.DeepSeekClient;
 import com.wrist.deepseek.core.Message;
 import com.wrist.deepseek.core.Prompts;
@@ -108,6 +110,7 @@ public class MainActivity extends ScaledActivity {
     private MessageViewHolder streamingHolder;
     private String streamContent = "";
     private String streamReasoning = "";
+    private String streamStatus = "";
     private boolean streamUiScheduled;
     private long lastDbWrite;
     private DeepSeekClient activeClient;
@@ -144,7 +147,7 @@ public class MainActivity extends ScaledActivity {
         public void run() {
             streamUiScheduled = false;
             if (!streaming || streamingMsg == null) return;
-            streamingMsg.content = streamContent;
+            streamingMsg.content = TextUtils.isEmpty(streamStatus) ? streamContent : streamStatus;
             streamingMsg.reasoning = streamReasoning;
             if (streamingHolder != null) streamingHolder.bind(streamingMsg, true);
             long now = System.currentTimeMillis();
@@ -407,7 +410,7 @@ public class MainActivity extends ScaledActivity {
         center.setGravity(Gravity.CENTER);
         center.setClickable(true);
         center.setBackground(circleRipple(0x14FFFFFF, 14));
-        titleView = Ui.mediumText(this, "DeepSeek", 19f, Ui.TEXT);
+        titleView = Ui.mediumText(this, "Kei", 19f, Ui.TEXT);
         center.addView(titleView);
         titleDot = new View(this);
         GradientDrawable dotBg = Ui.round(Ui.ACCENT, 3, this);
@@ -439,7 +442,7 @@ public class MainActivity extends ScaledActivity {
         box.setPadding(Ui.dp(this, 18), Ui.dp(this, 10), Ui.dp(this, 18), Ui.dp(this, 8));
         box.setClickable(false);
 
-        emptyTitle = Ui.mediumText(this, "你好，我是 DeepSeek", 20, Ui.TEXT);
+        emptyTitle = Ui.mediumText(this, "你好，我是 Kei", 20, Ui.TEXT);
         emptyTitle.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -550,7 +553,7 @@ public class MainActivity extends ScaledActivity {
         row.addView(divider, dlp);
 
         input = new EditText(this);
-        input.setHint("给 DeepSeek 发消息");
+        input.setHint("给 Kei 发消息");
         input.setHintTextColor(0xFF7F8BA0);
         input.setTextColor(0xFFE8EBF3);
         input.setTextSize(14.5f);
@@ -769,7 +772,7 @@ public class MainActivity extends ScaledActivity {
 
     private void refreshTop() {
         if (titleView != null) {
-            titleView.setText(privateMode ? "隐私空间" : "DeepSeek");
+            titleView.setText(privateMode ? "隐私空间" : "Kei");
             titleView.setTextColor(privateMode ? Ui.BLUE_LIGHT : Ui.TEXT);
         }
         if (titleDot != null) {
@@ -786,14 +789,14 @@ public class MainActivity extends ScaledActivity {
                 emptySub.setText("这里的对话只在隐私空间显示");
                 emptyHint.setText("退出后，普通历史看不到这些内容");
             } else {
-                emptyTitle.setText("你好，我是 DeepSeek");
+                emptyTitle.setText("你好，我是 Kei");
                 emptySub.setText("今天想聊点什么？");
                 emptyHint.setText("轻点麦克风 · 悄悄话也能听清");
             }
             suggestions.setVisibility(View.VISIBLE);
             emptyCta.setVisibility(View.GONE);
         } else {
-            emptyTitle.setText("连接 DeepSeek");
+            emptyTitle.setText("连接 AI");
             emptySub.setText("填入 API Key 即可开始，记录只保存在手表");
             suggestions.setVisibility(View.GONE);
             emptyCta.setVisibility(View.VISIBLE);
@@ -1030,6 +1033,7 @@ public class MainActivity extends ScaledActivity {
         streamingMsgId = a.id;
         streamContent = "";
         streamReasoning = "";
+        streamStatus = "";
         streamUiScheduled = false;
         lastDbWrite = 0;
         streamingHolder = new MessageViewHolder(a);
@@ -1095,14 +1099,27 @@ public class MainActivity extends ScaledActivity {
         activeClient = new DeepSeekClient();
         final long msgId = a.id;
         final DeepSeekClient client = activeClient;
-        App.CHAT.execute(() -> client.stream(settings, systemPrompt, context, model, thinking,
-                new DeepSeekClient.StreamCallback() {
+        App.CHAT.execute(() -> {
+            DeepSeekClient.StreamCallback callback = new DeepSeekClient.StreamCallback() {
                     @Override
                     public void onDelta(String contentSoFar, String reasoningSoFar) {
                         App.MAIN.post(() -> {
                             if (!streaming || streamingMsgId != msgId) return;
                             streamContent = contentSoFar;
                             streamReasoning = reasoningSoFar;
+                            streamStatus = "";
+                            if (!streamUiScheduled) {
+                                streamUiScheduled = true;
+                                App.MAIN.postDelayed(streamRender, 45);
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onStatus(String status) {
+                        App.MAIN.post(() -> {
+                            if (!streaming || streamingMsgId != msgId) return;
+                            streamStatus = status;
                             if (!streamUiScheduled) {
                                 streamUiScheduled = true;
                                 App.MAIN.postDelayed(streamRender, 45);
@@ -1119,7 +1136,12 @@ public class MainActivity extends ScaledActivity {
                     public void onError(String message) {
                         App.MAIN.post(() -> failStream(msgId, message));
                     }
-                }));
+                };
+            client.streamWithLocalTools(settings, systemPrompt, context, model, thinking,
+                    settings.isDeviceContextEnabled() ? new DeviceContextProvider(MainActivity.this) : null,
+                    settings.isAdbAgentEnabled() ? new AdbShellClient() : null,
+                    callback);
+        });
     }
 
     private List<Message> buildContext(long placeholderId) {
@@ -1159,6 +1181,7 @@ public class MainActivity extends ScaledActivity {
         streamingHolder = null;
         streamContent = "";
         streamReasoning = "";
+        streamStatus = "";
         activeClient = null;
         updateComposer();
         if (autoScroll) scrollToBottom();
@@ -1184,6 +1207,7 @@ public class MainActivity extends ScaledActivity {
         streamingMsgId = -1;
         streamingMsg = null;
         streamingHolder = null;
+        streamStatus = "";
         activeClient = null;
         updateComposer();
         Ui.toast(this, message == null ? "生成失败，请重试" : message);
@@ -1207,6 +1231,7 @@ public class MainActivity extends ScaledActivity {
         streamingMsgId = -1;
         streamingMsg = null;
         streamingHolder = null;
+        streamStatus = "";
         activeClient = null;
         updateComposer();
         Ui.toast(this, "已停止生成");
@@ -1226,6 +1251,7 @@ public class MainActivity extends ScaledActivity {
         streamingMsgId = -1;
         streamingMsg = null;
         streamingHolder = null;
+        streamStatus = "";
         activeClient = null;
         updateComposer();
     }
@@ -1312,7 +1338,7 @@ public class MainActivity extends ScaledActivity {
         List<Widgets.Item> items = new ArrayList<>();
         items.add(new Widgets.Item("填写 API Key", IconView.EDIT));
         items.add(new Widgets.Item("用手机配置", IconView.PHONE));
-        Widgets.showSheet(this, "先连接 DeepSeek", items, index -> {
+        Widgets.showSheet(this, "先连接 AI", items, index -> {
             if (index == 0) openSettings("deepseek");
             else openSettings("phone");
         });

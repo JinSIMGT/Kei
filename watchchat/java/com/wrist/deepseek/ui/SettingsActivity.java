@@ -2,11 +2,13 @@ package com.wrist.deepseek.ui;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.Manifest;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.content.pm.PackageManager;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -19,6 +21,7 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 import com.wrist.deepseek.App;
+import com.wrist.deepseek.core.AdbShellClient;
 import com.wrist.deepseek.core.ChatStore;
 import com.wrist.deepseek.core.DeepSeekClient;
 import com.wrist.deepseek.core.Settings;
@@ -32,6 +35,8 @@ import java.util.List;
 import java.util.Map;
 
 public class SettingsActivity extends ScaledActivity {
+    private static final int REQ_LOCATION = 74;
+
     private Settings settings;
     private ChatStore store;
     private ScrollView scroll;
@@ -45,6 +50,7 @@ public class SettingsActivity extends ScaledActivity {
     private TextView latexValue;
     private TextView privacyValue;
     private TextView personalizationValue;
+    private TextView locationPermissionValue;
     private SetupServer server;
     private Dialog phoneDialog;
     private boolean phoneOpened;
@@ -73,6 +79,20 @@ public class SettingsActivity extends ScaledActivity {
         super.onResume();
         if (personalizationValue != null) {
             personalizationValue.setText(settings.isSideMenu() ? "侧滑菜单" : "底部菜单");
+        }
+        if (locationPermissionValue != null) {
+            locationPermissionValue.setText(locationPermissionLabel());
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_LOCATION) {
+            if (locationPermissionValue != null) {
+                locationPermissionValue.setText(locationPermissionLabel());
+            }
+            Ui.toast(this, hasLocationPermission() ? "位置权限已允许" : "未授予位置权限");
         }
     }
 
@@ -168,6 +188,41 @@ public class SettingsActivity extends ScaledActivity {
         addSwitchRow(voiceCard, IconView.SPEAKER, "自动朗读回复", settings.isTtsEnabled(), value -> {
             settings.setTtsEnabled(value);
         }, true);
+
+        // On-demand device context
+        content.addView(sectionTitle("时间与位置"));
+        LinearLayout contextCard = sectionCard();
+        content.addView(contextCard);
+        addSwitchRow(contextCard, IconView.GLOBE, "按需提供时间与位置",
+                settings.isDeviceContextEnabled(), value -> {
+                    settings.setDeviceContextEnabled(value);
+                    Ui.toast(this, value ? "已启用按需设备上下文" : "已关闭设备上下文");
+                }, false);
+        locationPermissionValue = addRow(contextCard, IconView.MORE, "位置权限",
+                locationPermissionLabel(), v -> requestLocationPermission(), false);
+        addRow(contextCard, IconView.MORE, "读取与隐私", "按需读取缓存位置", v ->
+                Widgets.showInfo(this, "时间与位置上下文",
+                        "模型只在问题涉及现实时间或当前位置时调用工具。时间和时区不需要权限；"
+                                + "位置仅读取系统已有的最近位置，不会持续跟踪或主动启动 GPS。"
+                                + "读取到的上下文会发送给当前配置的模型服务。",
+                        "知道了"), true);
+
+        // Local ADB
+        content.addView(sectionTitle("本机 ADB"));
+        LinearLayout adbCard = sectionCard();
+        content.addView(adbCard);
+        addSwitchRow(adbCard, IconView.CHECK, "允许 Agent 执行 ADB", settings.isAdbAgentEnabled(), value -> {
+            settings.setAdbAgentEnabled(value);
+            Ui.toast(this, value ? "Agent ADB 已开启" : "Agent ADB 已关闭");
+        }, false);
+        addRow(adbCard, IconView.MORE, "无线调试说明", "仅 Shell 权限", v ->
+                Widgets.showInfo(this, "本机无线 ADB",
+                        "先在开发者选项开启“通过 Wi-Fi 调试”。首次连接时请在系统弹窗授权。"
+                                + "Agent 命令会自动执行，权限等同于 adb shell，不是 Root；"
+                                + "关闭上方开关可禁止 Agent 调用。",
+                        "知道了"), false);
+        addRow(adbCard, IconView.CHECK, "测试本机 ADB", "127.0.0.1:5555",
+                v -> testLocalAdb(), true);
 
         // General
         content.addView(sectionTitle("通用"));
@@ -492,6 +547,45 @@ public class SettingsActivity extends ScaledActivity {
                 Widgets.showInfo(this, "连接失败", message, "知道了");
             }
         }));
+    }
+
+    private void testLocalAdb() {
+        Ui.toast(this, "正在连接本机 ADB…");
+        App.IO.execute(() -> {
+            try {
+                String output = new AdbShellClient().execute(
+                        "id; getprop ro.build.version.release; getprop ro.product.model",
+                        () -> runOnUiThread(() -> Ui.toast(this, "请在系统弹窗中授权 ADB 主机密钥")));
+                runOnUiThread(() -> Widgets.showInfo(this, "ADB 已连接",
+                        output.isEmpty() ? "命令已执行，无输出" : output, "知道了"));
+            } catch (Exception e) {
+                runOnUiThread(() -> Widgets.showInfo(this, "ADB 连接失败",
+                        e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(),
+                        "知道了"));
+            }
+        });
+    }
+
+    private boolean hasLocationPermission() {
+        return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private String locationPermissionLabel() {
+        return hasLocationPermission() ? "已授权 · 点此检查" : "未授权 · 点此授权";
+    }
+
+    private void requestLocationPermission() {
+        if (hasLocationPermission()) {
+            Ui.toast(this, "位置权限已允许");
+            return;
+        }
+        requestPermissions(new String[]{
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+                Manifest.permission.ACCESS_FINE_LOCATION
+        }, REQ_LOCATION);
     }
 
     private void clearAll() {

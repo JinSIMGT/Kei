@@ -231,7 +231,7 @@ public final class Widgets {
             rows.add(row);
         }
 
-        TextView foot = Ui.text(a, "DeepSeek 腕上", 9.5f, Ui.DIM);
+        TextView foot = Ui.text(a, "Kei", 9.5f, Ui.DIM);
         foot.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
