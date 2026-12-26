@@ -43,6 +43,7 @@ public class SettingsActivity extends ScaledActivity {
     private TextView dsKeyValue;
     private TextView dsBaseValue;
     private TextView modelValue;
+    private TextView providerValue;
     private TextView asrKeyValue;
     private TextView asrServiceValue;
     private TextView asrModelValue;
@@ -148,14 +149,20 @@ public class SettingsActivity extends ScaledActivity {
         scroll.addView(content, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // DeepSeek
-        content.addView(sectionTitle("DeepSeek"));
+        // Model provider
+        content.addView(sectionTitle("模型供应商"));
         LinearLayout dsCard = sectionCard();
         content.addView(dsCard);
-        dsKeyValue = addRow(dsCard, IconView.EDIT, "API Key", "未设置", v -> editKey(true), false);
+        providerValue = addRow(dsCard, IconView.SPARK, "供应商", settings.getProviderName(),
+                v -> chooseProvider(), false);
+        dsKeyValue = addRow(dsCard, IconView.EDIT, "API Key", "未设置", v -> editApiKey(), false);
         dsBaseValue = addRow(dsCard, IconView.GLOBE, "接口地址", "", v -> editBase(), false);
         modelValue = addRow(dsCard, IconView.SPARK, "对话模型", "", v -> editModel(), false);
         addSwitchRow(dsCard, IconView.GLOBE, "联网搜索", settings.isSearchEnabled(), value -> {
+            if (value && !Settings.PROVIDER_DEEPSEEK.equals(settings.getProvider())) {
+                Ui.toast(this, "联网搜索目前仅支持 DeepSeek");
+                return;
+            }
             settings.setSearchEnabled(value);
         }, false);
         addRow(dsCard, IconView.CHECK, "测试连接", "确认 Key 是否可用", v -> testConnection(), true);
@@ -352,8 +359,9 @@ public class SettingsActivity extends ScaledActivity {
 
     private void refreshValues() {
         if (dsKeyValue == null) return;
-        dsKeyValue.setText(settings.hasDeepSeekKey() ? settings.keyHint(settings.getDeepSeekKey()) : "未设置");
-        dsKeyValue.setTextColor(settings.hasDeepSeekKey() ? Ui.MUTED : Ui.ERROR);
+        providerValue.setText(settings.getProviderName());
+        dsKeyValue.setText(settings.hasApiKey() ? settings.keyHint(settings.getApiKey()) : "未设置");
+        dsKeyValue.setTextColor(settings.hasApiKey() ? Ui.MUTED : Ui.ERROR);
         dsBaseValue.setText(hostOf(settings.getDeepSeekBase()));
         modelValue.setText(settings.getModel());
         if (settings.isDeepSeekAsr()) {
@@ -498,6 +506,44 @@ public class SettingsActivity extends ScaledActivity {
         });
     }
 
+    private void chooseProvider() {
+        List<Widgets.Item> items = new ArrayList<>();
+        items.add(new Widgets.Item("DeepSeek", settings.getProvider().equals(Settings.PROVIDER_DEEPSEEK)
+                ? IconView.CHECK : IconView.SPARK));
+        items.add(new Widgets.Item("OpenAI", settings.getProvider().equals(Settings.PROVIDER_OPENAI)
+                ? IconView.CHECK : IconView.SPARK));
+        items.add(new Widgets.Item("硅基流动", settings.getProvider().equals(Settings.PROVIDER_SILICONFLOW)
+                ? IconView.CHECK : IconView.SPARK));
+        items.add(new Widgets.Item("Moonshot", settings.getProvider().equals(Settings.PROVIDER_MOONSHOT)
+                ? IconView.CHECK : IconView.SPARK));
+        items.add(new Widgets.Item("OpenRouter", settings.getProvider().equals(Settings.PROVIDER_OPENROUTER)
+                ? IconView.CHECK : IconView.SPARK));
+        items.add(new Widgets.Item("自定义 OpenAI-compatible", settings.getProvider().equals(Settings.PROVIDER_CUSTOM)
+                ? IconView.CHECK : IconView.SPARK));
+        Widgets.showSheet(this, "选择模型供应商", items, index -> {
+            String[] providers = {
+                    Settings.PROVIDER_DEEPSEEK,
+                    Settings.PROVIDER_OPENAI,
+                    Settings.PROVIDER_SILICONFLOW,
+                    Settings.PROVIDER_MOONSHOT,
+                    Settings.PROVIDER_OPENROUTER,
+                    Settings.PROVIDER_CUSTOM
+            };
+            settings.setProvider(providers[index]);
+            refreshValues();
+            Ui.toast(this, "已切换到 " + settings.getProviderName());
+        });
+    }
+
+    private void editApiKey() {
+        Widgets.showInput(this, settings.getProviderName() + " API Key", "sk-...",
+                "", true, value -> {
+                    settings.setApiKey(value);
+                    refreshValues();
+                    Ui.toast(this, TextUtils.isEmpty(value) ? "已清除" : "已保存");
+                });
+    }
+
     private void editBase() {
         Widgets.showInput(this, "DeepSeek 接口地址", "https://api.deepseek.com",
                 settings.getDeepSeekBase(), false, value -> {
@@ -535,8 +581,8 @@ public class SettingsActivity extends ScaledActivity {
     }
 
     private void testConnection() {
-        if (!settings.hasDeepSeekKey()) {
-            Ui.toast(this, "请先填写 DeepSeek API Key");
+        if (!settings.hasApiKey()) {
+            Ui.toast(this, "请先填写 " + settings.getProviderName() + " API Key");
             return;
         }
         Ui.toast(this, "正在测试连接…");

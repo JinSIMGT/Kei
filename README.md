@@ -9,6 +9,7 @@ Kei 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端
 ## 功能
 
 - 流式聊天、深度思考、Markdown 渲染
+- 多供应商选择：DeepSeek、OpenAI、硅基流动、Moonshot、OpenRouter、自定义 OpenAI-compatible；每个供应商独立保存 Key、接口地址和模型
 - LaTeX 数学公式：分式与斜杠分数画成上下结构，根号带覆盖线，三角形/化学箭头/可逆符号与常见上下标，块级公式居中
 - 设置 → LaTeX 诊断：记录 AI 输出中尚未支持的命令和出现次数，可复制、清空
 - 语音识别默认使用 DeepSeek 官方 ASR，自动使用 DeepSeek API Key，超过 120 秒自动分段

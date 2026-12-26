@@ -15,6 +15,12 @@ import javax.crypto.spec.PBEKeySpec;
 public class Settings {
     public static final String DEFAULT_DS_BASE = "https://api.deepseek.com";
     public static final String DEFAULT_DS_MODEL = "deepseek-flash";
+    public static final String PROVIDER_DEEPSEEK = "deepseek";
+    public static final String PROVIDER_OPENAI = "openai";
+    public static final String PROVIDER_SILICONFLOW = "siliconflow";
+    public static final String PROVIDER_MOONSHOT = "moonshot";
+    public static final String PROVIDER_OPENROUTER = "openrouter";
+    public static final String PROVIDER_CUSTOM = "custom";
     public static final String DEFAULT_ASR_ENDPOINT = "https://api.deepseek.com/v1/tools/asr";
     public static final String DEFAULT_ASR_MODEL = "deepseek-asr";
     public static final String SILICONFLOW_ASR_ENDPOINT = "https://api.siliconflow.cn/v1/audio/transcriptions";
@@ -61,6 +67,79 @@ public class Settings {
         p.edit().putString("ds_key", secrets.encrypt(value == null ? "" : value.trim())).apply();
     }
 
+    public String getProvider() {
+        String provider = s("chat_provider", PROVIDER_DEEPSEEK).trim();
+        if (PROVIDER_DEEPSEEK.equals(provider)
+                || PROVIDER_OPENAI.equals(provider)
+                || PROVIDER_SILICONFLOW.equals(provider)
+                || PROVIDER_MOONSHOT.equals(provider)
+                || PROVIDER_OPENROUTER.equals(provider)
+                || PROVIDER_CUSTOM.equals(provider)) return provider;
+        return PROVIDER_CUSTOM;
+    }
+
+    public void setProvider(String provider) {
+        if (!PROVIDER_DEEPSEEK.equals(provider)
+                && !PROVIDER_OPENAI.equals(provider)
+                && !PROVIDER_SILICONFLOW.equals(provider)
+                && !PROVIDER_MOONSHOT.equals(provider)
+                && !PROVIDER_OPENROUTER.equals(provider)) provider = PROVIDER_CUSTOM;
+        p.edit().putString("chat_provider", provider).apply();
+        if (!PROVIDER_DEEPSEEK.equals(provider) && isSearchEnabled()) {
+            setSearchEnabled(false);
+        }
+    }
+
+    public String getProviderName() {
+        String provider = getProvider();
+        if (PROVIDER_OPENAI.equals(provider)) return "OpenAI";
+        if (PROVIDER_SILICONFLOW.equals(provider)) return "硅基流动";
+        if (PROVIDER_MOONSHOT.equals(provider)) return "Moonshot";
+        if (PROVIDER_OPENROUTER.equals(provider)) return "OpenRouter";
+        if (PROVIDER_CUSTOM.equals(provider)) return "自定义";
+        return "DeepSeek";
+    }
+
+    public String getProviderDefaultBase() {
+        String provider = getProvider();
+        if (PROVIDER_OPENAI.equals(provider)) return "https://api.openai.com/v1";
+        if (PROVIDER_SILICONFLOW.equals(provider)) return "https://api.siliconflow.cn/v1";
+        if (PROVIDER_MOONSHOT.equals(provider)) return "https://api.moonshot.cn/v1";
+        if (PROVIDER_OPENROUTER.equals(provider)) return "https://openrouter.ai/api/v1";
+        if (PROVIDER_CUSTOM.equals(provider)) return "https://api.example.com/v1";
+        return DEFAULT_DS_BASE;
+    }
+
+    public String getProviderDefaultModel() {
+        String provider = getProvider();
+        if (PROVIDER_OPENAI.equals(provider)) return "gpt-4o-mini";
+        if (PROVIDER_SILICONFLOW.equals(provider)) return "deepseek-ai/DeepSeek-V3";
+        if (PROVIDER_MOONSHOT.equals(provider)) return "moonshot-v1-8k";
+        if (PROVIDER_OPENROUTER.equals(provider)) return "openai/gpt-4o-mini";
+        if (PROVIDER_CUSTOM.equals(provider)) return "";
+        return DEFAULT_DS_MODEL;
+    }
+
+    public String getApiKey() {
+        String provider = getProvider();
+        if (PROVIDER_DEEPSEEK.equals(provider)) return getDeepSeekKey();
+        return secrets.decrypt(s("provider_key_" + provider, ""));
+    }
+
+    public void setApiKey(String value) {
+        String provider = getProvider();
+        String encrypted = secrets.encrypt(value == null ? "" : value.trim());
+        if (PROVIDER_DEEPSEEK.equals(provider)) {
+            p.edit().putString("ds_key", encrypted).apply();
+        } else {
+            p.edit().putString("provider_key_" + provider, encrypted).apply();
+        }
+    }
+
+    public boolean hasApiKey() {
+        return !TextUtils.isEmpty(getApiKey());
+    }
+
     public String getAsrKey() {
         return secrets.decrypt(s("asr_key", ""));
     }
@@ -70,14 +149,29 @@ public class Settings {
     }
 
     public String getDeepSeekBase() {
-        String v = s("ds_base", DEFAULT_DS_BASE).trim();
-        if (v.isEmpty()) v = DEFAULT_DS_BASE;
+        return getProviderBase();
+    }
+
+    public String getProviderBase() {
+        String provider = getProvider();
+        String v = s("provider_base_" + provider, "").trim();
+        if (TextUtils.isEmpty(v)) {
+            if (PROVIDER_DEEPSEEK.equals(provider)) v = s("ds_base", DEFAULT_DS_BASE).trim();
+            if (TextUtils.isEmpty(v)) v = getProviderDefaultBase();
+        }
         while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
         return v;
     }
 
     public void setDeepSeekBase(String value) {
-        p.edit().putString("ds_base", value == null ? "" : value.trim()).apply();
+        setProviderBase(value);
+    }
+
+    public void setProviderBase(String value) {
+        String provider = getProvider();
+        String base = value == null ? "" : value.trim();
+        p.edit().putString("provider_base_" + provider, base).apply();
+        if (PROVIDER_DEEPSEEK.equals(provider)) p.edit().putString("ds_base", base).apply();
     }
 
     /** Accepts either an API root or a full /chat/completions URL. */
@@ -130,17 +224,22 @@ public class Settings {
     }
 
     public String getModel() {
-        String v = s("ds_model", DEFAULT_DS_MODEL).trim();
-        // Migrate names used by older builds of this app to the current V4 API.
-        if (v.isEmpty() || "deepseek-chat".equals(v) || "deepseek-reasoner".equals(v)
-                || "deepseek-v4-flash".equals(v)) {
-            return DEFAULT_DS_MODEL;
+        String provider = getProvider();
+        String v = s("provider_model_" + provider, "").trim();
+        if (TextUtils.isEmpty(v)) {
+            if (PROVIDER_DEEPSEEK.equals(provider)) v = s("ds_model", DEFAULT_DS_MODEL).trim();
+            if (TextUtils.isEmpty(v)) v = getProviderDefaultModel();
         }
+        if ("deepseek-chat".equals(v) || "deepseek-reasoner".equals(v)
+                || "deepseek-v4-flash".equals(v)) v = DEFAULT_DS_MODEL;
         return v;
     }
 
     public void setModel(String value) {
-        p.edit().putString("ds_model", value).apply();
+        String provider = getProvider();
+        String model = value == null ? "" : value.trim();
+        p.edit().putString("provider_model_" + provider, model).apply();
+        if (PROVIDER_DEEPSEEK.equals(provider)) p.edit().putString("ds_model", model).apply();
     }
 
     public boolean isThinking() {

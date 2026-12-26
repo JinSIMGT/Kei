@@ -14,7 +14,7 @@ public class TranscriptFixer {
         boolean subjectCorrection = !Subject.AUTO.equals(subject)
                 && !Subject.OFF.equals(subject);
         if ((!settings.isAutoCorrect() && !subjectCorrection)
-                || !settings.hasDeepSeekKey()) return prepared.trim();
+                || !settings.hasApiKey()) return prepared.trim();
         if (prepared.length() > 500) return prepared.trim();
         try {
             DeepSeekClient client = new DeepSeekClient();

@@ -92,7 +92,7 @@ public class Http {
             case 502:
             case 503:
             case 504:
-                return "DeepSeek 服务繁忙，请稍后再试";
+                return "模型服务繁忙，请稍后再试";
             default:
                 return detail.isEmpty() ? ("网络错误（HTTP " + code + "）") : detail;
         }

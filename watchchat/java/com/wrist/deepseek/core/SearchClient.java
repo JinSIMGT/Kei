@@ -19,7 +19,7 @@ public class SearchClient {
     }
 
     public void search(Settings settings, String question, int count, Callback callback) {
-        String key = settings.getDeepSeekKey();
+        String key = settings.getApiKey();
         if (TextUtils.isEmpty(key)) {
             callback.onError("还没有配置 DeepSeek API Key");
             return;
@@ -89,7 +89,7 @@ public class SearchClient {
         }
         switch (code) {
             case 401:
-                return "DeepSeek Key 无效，无法搜索";
+                return "Key 无效，无法搜索";
             case 402:
                 return "DeepSeek 余额不足，无法搜索";
             case 429:

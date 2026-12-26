@@ -200,7 +200,7 @@ public class MainActivity extends ScaledActivity {
     }
 
     private void showHoldHintOnce() {
-        if (destroyed || holdHintView == null || !settings.hasDeepSeekKey()
+        if (destroyed || holdHintView == null || !settings.hasApiKey()
                 || settings.isHoldHintShown()) return;
         settings.setHoldHintShown(true);
         holdHintView.setVisibility(View.VISIBLE);
@@ -782,7 +782,7 @@ public class MainActivity extends ScaledActivity {
 
     private void refreshWelcome() {
         if (emptyTitle == null) return;
-        boolean hasKey = settings.hasDeepSeekKey();
+        boolean hasKey = settings.hasApiKey();
         if (hasKey) {
             if (privateMode) {
                 emptyTitle.setText("隐私空间");
@@ -981,7 +981,7 @@ public class MainActivity extends ScaledActivity {
     }
 
     private void sendMessage(String forced) {
-        if (!settings.hasDeepSeekKey()) {
+        if (!settings.hasApiKey()) {
             promptDeepSeekKey();
             return;
         }
@@ -1016,7 +1016,7 @@ public class MainActivity extends ScaledActivity {
 
     private void generateAssistant() {
         if (streaming) return;
-        if (!settings.hasDeepSeekKey()) {
+        if (!settings.hasApiKey()) {
             promptDeepSeekKey();
             return;
         }
@@ -1345,7 +1345,7 @@ public class MainActivity extends ScaledActivity {
     }
 
     private void startVoiceFlow() {
-        if (!settings.hasDeepSeekKey()) {
+        if (!settings.hasApiKey()) {
             promptDeepSeekKey();
             return;
         }
@@ -1366,7 +1366,7 @@ public class MainActivity extends ScaledActivity {
             Ui.toast(this, "正在生成，稍后再按住说话");
             return;
         }
-        if (!settings.hasDeepSeekKey()) {
+        if (!settings.hasApiKey()) {
             promptDeepSeekKey();
             return;
         }

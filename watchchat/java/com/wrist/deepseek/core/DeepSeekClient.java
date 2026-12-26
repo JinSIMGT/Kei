@@ -63,10 +63,10 @@ public class DeepSeekClient {
                                      StreamCallback callback) {
         cancelled = false;
         activeAdb = adb;
-        String key = s.getDeepSeekKey();
+        String key = s.getApiKey();
         if (TextUtils.isEmpty(key)) {
             activeAdb = null;
-            callback.onError("还没有配置 DeepSeek API Key");
+            callback.onError("还没有配置当前供应商的 API Key");
             return;
         }
         HttpURLConnection c = null;
@@ -117,9 +117,13 @@ public class DeepSeekClient {
                 body.put("model", model);
                 body.put("stream", true);
                 body.put("max_tokens", 8192);
-                body.put("thinking", new JSONObject().put("type", thinking ? "enabled" : "disabled"));
-                if (thinking) body.put("reasoning_effort", "high");
-                else body.put("temperature", 1.0);
+                if (Settings.PROVIDER_DEEPSEEK.equals(s.getProvider())) {
+                    body.put("thinking", new JSONObject().put("type", thinking ? "enabled" : "disabled"));
+                    if (thinking) body.put("reasoning_effort", "high");
+                    else body.put("temperature", 1.0);
+                } else {
+                    body.put("temperature", thinking ? 0.7 : 1.0);
+                }
                 body.put("messages", messages);
                 if (useTools) {
                     body.put("tools", tools);
@@ -299,8 +303,8 @@ public class DeepSeekClient {
      * Non-streaming completion used for transcript repair and setup tests.
      */
     public String complete(Settings s, String system, String user, int maxTokens) throws Exception {
-        String key = s.getDeepSeekKey();
-        if (TextUtils.isEmpty(key)) throw new IOException("还没有配置 DeepSeek API Key");
+        String key = s.getApiKey();
+        if (TextUtils.isEmpty(key)) throw new IOException("还没有配置当前供应商的 API Key");
         JSONObject body = new JSONObject();
         body.put("model", s.getModel());
         body.put("stream", false);

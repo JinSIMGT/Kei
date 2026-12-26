@@ -155,12 +155,24 @@ public class SetupServer {
     }
 
     private void save(Map<String, String> p) {
+        String provider = p.get("chat_provider");
+        if (!TextUtils.isEmpty(provider)
+                && (provider.equals(Settings.PROVIDER_DEEPSEEK)
+                || provider.equals(Settings.PROVIDER_OPENAI)
+                || provider.equals(Settings.PROVIDER_SILICONFLOW)
+                || provider.equals(Settings.PROVIDER_MOONSHOT)
+                || provider.equals(Settings.PROVIDER_OPENROUTER)
+                || provider.equals(Settings.PROVIDER_CUSTOM))) {
+            settings.setProvider(provider);
+        }
         String ds = p.get("ds_key");
-        if (!TextUtils.isEmpty(ds) && !ds.trim().isEmpty()) settings.setDeepSeekKey(ds.trim());
+        if (!TextUtils.isEmpty(ds) && !ds.trim().isEmpty()) settings.setApiKey(ds.trim());
         String asr = p.get("asr_key");
         if (!TextUtils.isEmpty(asr) && !asr.trim().isEmpty()) settings.setAsrKey(asr.trim());
         String base = p.get("ds_base");
-        if (!TextUtils.isEmpty(base) && !base.trim().isEmpty()) settings.setDeepSeekBase(base.trim());
+        if (!TextUtils.isEmpty(base) && !base.trim().isEmpty()) settings.setProviderBase(base.trim());
+        String model = p.get("chat_model");
+        if (!TextUtils.isEmpty(model) && !model.trim().isEmpty()) settings.setModel(model.trim());
         String preset = p.get("asr_preset");
         if (!TextUtils.isEmpty(preset)
                 && (preset.equals("siliconflow") || preset.equals("openai") || preset.equals("groq"))) {
@@ -175,7 +187,7 @@ public class SetupServer {
     }
 
     private String formPage() {
-        String dsSet = settings.hasDeepSeekKey() ? "已设置，留空则不修改" : "sk-...";
+        String dsSet = settings.hasApiKey() ? "已设置，留空则不修改" : "sk-...";
         String asrSet = settings.hasAsrKey() ? "已设置，留空则不修改" : "sk-...";
         String preset = settings.getAsrPreset();
         String checkedW = settings.isWhisperMode() ? "checked" : "";
@@ -184,10 +196,21 @@ public class SetupServer {
                 "<p class=\"lead\">在这里填写，手表会立即生效。密钥只保存在手表本地。</p>" +
                 "<form method=\"post\" action=\"/save\">" +
                 "<input type=\"hidden\" name=\"t\" value=\"" + esc(token) + "\">" +
-                "<label>DeepSeek API Key</label>" +
+                "<label>模型供应商</label>" +
+                "<select name=\"chat_provider\">" +
+                "<option value=\"deepseek\"" + (Settings.PROVIDER_DEEPSEEK.equals(settings.getProvider()) ? " selected" : "") + ">DeepSeek</option>" +
+                "<option value=\"openai\"" + (Settings.PROVIDER_OPENAI.equals(settings.getProvider()) ? " selected" : "") + ">OpenAI</option>" +
+                "<option value=\"siliconflow\"" + (Settings.PROVIDER_SILICONFLOW.equals(settings.getProvider()) ? " selected" : "") + ">硅基流动</option>" +
+                "<option value=\"moonshot\"" + (Settings.PROVIDER_MOONSHOT.equals(settings.getProvider()) ? " selected" : "") + ">Moonshot</option>" +
+                "<option value=\"openrouter\"" + (Settings.PROVIDER_OPENROUTER.equals(settings.getProvider()) ? " selected" : "") + ">OpenRouter</option>" +
+                "<option value=\"custom\"" + (Settings.PROVIDER_CUSTOM.equals(settings.getProvider()) ? " selected" : "") + ">自定义兼容接口</option>" +
+                "</select>" +
+                "<label>" + esc(settings.getProviderName()) + " API Key</label>" +
                 "<input type=\"password\" name=\"ds_key\" placeholder=\"" + esc(dsSet) + "\" autocomplete=\"off\" spellcheck=\"false\">" +
-                "<label>DeepSeek 接口地址（一般不用改）</label>" +
-                "<input type=\"url\" name=\"ds_base\" value=\"" + esc(settings.getDeepSeekBase()) + "\" placeholder=\"https://api.deepseek.com\">" +
+                "<label>接口地址（一般不用改）</label>" +
+                "<input type=\"url\" name=\"ds_base\" value=\"" + esc(settings.getDeepSeekBase()) + "\" placeholder=\"" + esc(settings.getProviderDefaultBase()) + "\">" +
+                "<label>对话模型</label>" +
+                "<input type=\"text\" name=\"chat_model\" value=\"" + esc(settings.getModel()) + "\" placeholder=\"" + esc(settings.getProviderDefaultModel()) + "\">" +
                 "<div class=\"hr\"></div>" +
                 "<label>语音识别 API Key</label>" +
                 "<input type=\"password\" name=\"asr_key\" placeholder=\"" + esc(asrSet) + "\" autocomplete=\"off\" spellcheck=\"false\">" +
