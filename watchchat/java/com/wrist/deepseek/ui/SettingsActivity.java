@@ -43,6 +43,7 @@ public class SettingsActivity extends ScaledActivity {
     private TextView dsKeyValue;
     private TextView dsBaseValue;
     private TextView modelValue;
+    private TextView providerProfileValue;
     private TextView providerValue;
     private TextView asrKeyValue;
     private TextView asrServiceValue;
@@ -153,6 +154,8 @@ public class SettingsActivity extends ScaledActivity {
         content.addView(sectionTitle("模型供应商"));
         LinearLayout dsCard = sectionCard();
         content.addView(dsCard);
+        providerProfileValue = addRow(dsCard, IconView.SPARK, "配置档案",
+                settings.getActiveProviderProfileName(), v -> chooseProviderProfile(), false);
         providerValue = addRow(dsCard, IconView.SPARK, "供应商", settings.getProviderName(),
                 v -> chooseProvider(), false);
         dsKeyValue = addRow(dsCard, IconView.EDIT, "API Key", "未设置", v -> editApiKey(), false);
@@ -359,6 +362,7 @@ public class SettingsActivity extends ScaledActivity {
 
     private void refreshValues() {
         if (dsKeyValue == null) return;
+        providerProfileValue.setText(settings.getActiveProviderProfileName());
         providerValue.setText(settings.getProviderName());
         dsKeyValue.setText(settings.hasApiKey() ? settings.keyHint(settings.getApiKey()) : "未设置");
         dsKeyValue.setTextColor(settings.hasApiKey() ? Ui.MUTED : Ui.ERROR);
@@ -504,6 +508,88 @@ public class SettingsActivity extends ScaledActivity {
                 // Default endpoint/model are already set.
             }
         });
+    }
+
+    private void chooseProviderProfile() {
+        List<Widgets.Item> items = new ArrayList<>();
+        List<Settings.ProviderProfile> profiles = settings.getProviderProfiles();
+        for (Settings.ProviderProfile profile : profiles) {
+            boolean active = profile.id.equals(settings.getActiveProviderProfileId());
+            items.add(new Widgets.Item(profile.name + " · " + settings.getProviderName(profile.provider),
+                    active ? IconView.CHECK : IconView.SPARK));
+        }
+        items.add(new Widgets.Item("新建配置档案", IconView.EDIT));
+        items.add(new Widgets.Item("重命名当前档案", IconView.MORE));
+        if (profiles.size() > 1) items.add(new Widgets.Item("删除当前档案", IconView.TRASH));
+        Widgets.showSheet(this, "选择供应商配置", items, index -> {
+            if (index < profiles.size()) {
+                settings.switchProviderProfile(profiles.get(index).id);
+                refreshValues();
+                Ui.toast(this, "已切换到 " + settings.getActiveProviderProfileName());
+                return;
+            }
+            int action = index - profiles.size();
+            if (action == 0) {
+                createProviderProfile();
+            } else if (action == 1) {
+                renameActiveProviderProfile();
+            } else {
+                deleteActiveProviderProfile();
+            }
+        });
+    }
+
+    private void createProviderProfile() {
+        Widgets.showInput(this, "新配置档案名称", "例如：OpenAI 工作号",
+                "", false, name -> {
+                    if (TextUtils.isEmpty(name)) return;
+                    showProviderChoiceForNewProfile(name.trim());
+                });
+    }
+
+    private void showProviderChoiceForNewProfile(final String name) {
+        List<Widgets.Item> items = new ArrayList<>();
+        items.add(new Widgets.Item("DeepSeek", IconView.SPARK));
+        items.add(new Widgets.Item("OpenAI", IconView.SPARK));
+        items.add(new Widgets.Item("硅基流动", IconView.SPARK));
+        items.add(new Widgets.Item("Moonshot", IconView.SPARK));
+        items.add(new Widgets.Item("OpenRouter", IconView.SPARK));
+        items.add(new Widgets.Item("自定义 OpenAI-compatible", IconView.SPARK));
+        Widgets.showSheet(this, "选择供应商类型", items, index -> {
+            String[] providers = {
+                    Settings.PROVIDER_DEEPSEEK,
+                    Settings.PROVIDER_OPENAI,
+                    Settings.PROVIDER_SILICONFLOW,
+                    Settings.PROVIDER_MOONSHOT,
+                    Settings.PROVIDER_OPENROUTER,
+                    Settings.PROVIDER_CUSTOM
+            };
+            settings.createProviderProfile(name, providers[index]);
+            settings.switchProviderProfile(settings.getActiveProviderProfileId());
+            refreshValues();
+            Ui.toast(this, "已创建配置：" + name);
+        });
+    }
+
+    private void renameActiveProviderProfile() {
+        String current = settings.getActiveProviderProfileName();
+        Widgets.showInput(this, "重命名配置档案", "档案名称", current, false, name -> {
+            if (TextUtils.isEmpty(name)) return;
+            settings.renameProviderProfile(settings.getActiveProviderProfileId(), name.trim());
+            refreshValues();
+            Ui.toast(this, "已重命名");
+        });
+    }
+
+    private void deleteActiveProviderProfile() {
+        Widgets.confirm(this, "删除当前配置档案？",
+                "档案中的 API Key、接口和模型设置会一起删除；至少保留一个档案。",
+                "删除", () -> {
+                    if (settings.deleteProviderProfile(settings.getActiveProviderProfileId())) {
+                        refreshValues();
+                        Ui.toast(this, "配置档案已删除");
+                    }
+                });
     }
 
     private void chooseProvider() {

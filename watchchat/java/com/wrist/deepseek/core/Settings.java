@@ -5,8 +5,14 @@ import android.content.SharedPreferences;
 import android.text.TextUtils;
 import android.util.Base64;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
@@ -33,6 +39,7 @@ public class Settings {
     public Settings(Context context) {
         p = context.getSharedPreferences("watchdeepseek", Context.MODE_PRIVATE);
         secrets = new SecureStore();
+        ensureProviderProfiles();
         // Move users who never chose a non-default engine onto DeepSeek's
         // official ASR endpoint. Explicit choices such as XingChen/SenseVoice
         // are left untouched.
@@ -59,6 +66,184 @@ public class Settings {
         return v == null ? def : v;
     }
 
+    public static final class ProviderProfile {
+        public final String id;
+        public final String name;
+        public final String provider;
+        public final String base;
+        public final String model;
+        public final String apiKey;
+
+        ProviderProfile(String id, String name, String provider, String base,
+                        String model, String apiKey) {
+            this.id = id;
+            this.name = name;
+            this.provider = provider;
+            this.base = base;
+            this.model = model;
+            this.apiKey = apiKey;
+        }
+    }
+
+    private void ensureProviderProfiles() {
+        String raw = s("provider_profiles_v2", "");
+        if (!TextUtils.isEmpty(raw)) {
+            try {
+                JSONArray arr = new JSONArray(raw);
+                if (arr.length() > 0) {
+                    if (TextUtils.isEmpty(s("active_provider_profile", ""))) {
+                        p.edit().putString("active_provider_profile", arr.optJSONObject(0).optString("id", "")).apply();
+                    }
+                    return;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        ProviderProfile legacy = new ProviderProfile(
+                "deepseek-main",
+                "DeepSeek",
+                getLegacyProvider(),
+                getLegacyBase(),
+                getLegacyModel(),
+                getLegacyApiKey());
+        saveProviderProfiles(java.util.Collections.singletonList(legacy));
+        p.edit().putString("active_provider_profile", legacy.id).apply();
+    }
+
+    public List<ProviderProfile> getProviderProfiles() {
+        List<ProviderProfile> result = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(s("provider_profiles_v2", ""));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String id = o.optString("id", "");
+                if (TextUtils.isEmpty(id)) continue;
+                result.add(new ProviderProfile(
+                        id,
+                        o.optString("name", "供应商配置"),
+                        normalizeProvider(o.optString("provider", PROVIDER_CUSTOM)),
+                        o.optString("base", ""),
+                        o.optString("model", ""),
+                        secrets.decrypt(o.optString("key", ""))));
+            }
+        } catch (Throwable ignored) {
+        }
+        if (result.isEmpty()) {
+            ensureProviderProfiles();
+            return getProviderProfiles();
+        }
+        return result;
+    }
+
+    private void saveProviderProfiles(List<ProviderProfile> profiles) {
+        JSONArray arr = new JSONArray();
+        try {
+            for (ProviderProfile profile : profiles) {
+                JSONObject o = new JSONObject();
+                o.put("id", profile.id);
+                o.put("name", profile.name);
+                o.put("provider", profile.provider);
+                o.put("base", profile.base);
+                o.put("model", profile.model);
+                o.put("key", secrets.encrypt(profile.apiKey));
+                arr.put(o);
+            }
+            p.edit().putString("provider_profiles_v2", arr.toString()).apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public ProviderProfile getActiveProviderProfile() {
+        String active = s("active_provider_profile", "");
+        for (ProviderProfile profile : getProviderProfiles()) {
+            if (profile.id.equals(active)) return profile;
+        }
+        ProviderProfile first = getProviderProfiles().get(0);
+        p.edit().putString("active_provider_profile", first.id).apply();
+        return first;
+    }
+
+    public String getActiveProviderProfileId() {
+        return getActiveProviderProfile().id;
+    }
+
+    public String getActiveProviderProfileName() {
+        return getActiveProviderProfile().name;
+    }
+
+    public void switchProviderProfile(String id) {
+        for (ProviderProfile profile : getProviderProfiles()) {
+            if (profile.id.equals(id)) {
+                p.edit().putString("active_provider_profile", id)
+                        .putString("chat_provider", profile.provider)
+                        .apply();
+                if (!PROVIDER_DEEPSEEK.equals(profile.provider) && isSearchEnabled()) {
+                    setSearchEnabled(false);
+                }
+                return;
+            }
+        }
+    }
+
+    public ProviderProfile createProviderProfile(String name, String provider) {
+        String id = "profile-" + UUID.randomUUID().toString();
+        String safeName = name == null || name.trim().isEmpty()
+                ? getProviderName(provider) : name.trim();
+        String normalized = normalizeProvider(provider);
+        ProviderProfile profile = new ProviderProfile(
+                id, safeName, normalized,
+                getDefaultBase(normalized),
+                getDefaultModel(normalized), "");
+        List<ProviderProfile> profiles = new ArrayList<>(getProviderProfiles());
+        profiles.add(profile);
+        saveProviderProfiles(profiles);
+        p.edit().putString("active_provider_profile", id).apply();
+        return profile;
+    }
+
+    public void renameProviderProfile(String id, String name) {
+        updateProviderProfile(id, name, null, null, null, null);
+    }
+
+    public boolean deleteProviderProfile(String id) {
+        List<ProviderProfile> profiles = getProviderProfiles();
+        if (profiles.size() <= 1) return false;
+        List<ProviderProfile> updated = new ArrayList<>();
+        boolean deleted = false;
+        for (ProviderProfile profile : profiles) {
+            if (profile.id.equals(id)) deleted = true;
+            else updated.add(profile);
+        }
+        if (!deleted) return false;
+        saveProviderProfiles(updated);
+        if (id.equals(getActiveProviderProfileId())) {
+            p.edit().putString("active_provider_profile", updated.get(0).id).apply();
+        }
+        return true;
+    }
+
+    private void updateProviderProfile(String id, String name, String provider,
+                                       String base, String model, String apiKey) {
+        List<ProviderProfile> profiles = getProviderProfiles();
+        List<ProviderProfile> updated = new ArrayList<>();
+        for (ProviderProfile profile : profiles) {
+            if (!profile.id.equals(id)) {
+                updated.add(profile);
+                continue;
+            }
+            updated.add(new ProviderProfile(
+                    profile.id,
+                    name == null ? profile.name : name.trim(),
+                    provider == null ? profile.provider : normalizeProvider(provider),
+                    base == null ? profile.base : base.trim(),
+                    model == null ? profile.model : model.trim(),
+                    apiKey == null ? profile.apiKey : apiKey.trim()));
+        }
+        saveProviderProfiles(updated);
+    }
+
     public String getDeepSeekKey() {
         return secrets.decrypt(s("ds_key", ""));
     }
@@ -68,7 +253,33 @@ public class Settings {
     }
 
     public String getProvider() {
-        String provider = s("chat_provider", PROVIDER_DEEPSEEK).trim();
+        return getActiveProviderProfile().provider;
+    }
+
+    public void setProvider(String provider) {
+        provider = normalizeProvider(provider);
+        ProviderProfile active = getActiveProviderProfile();
+        updateProviderProfile(active.id, null, provider, getDefaultBase(provider),
+                getDefaultModel(provider), active.apiKey);
+        if (!PROVIDER_DEEPSEEK.equals(provider) && isSearchEnabled()) {
+            setSearchEnabled(false);
+        }
+    }
+
+    public String getProviderName() {
+        return getProviderName(getProvider());
+    }
+
+    public String getProviderName(String provider) {
+        if (PROVIDER_OPENAI.equals(provider)) return "OpenAI";
+        if (PROVIDER_SILICONFLOW.equals(provider)) return "硅基流动";
+        if (PROVIDER_MOONSHOT.equals(provider)) return "Moonshot";
+        if (PROVIDER_OPENROUTER.equals(provider)) return "OpenRouter";
+        if (PROVIDER_CUSTOM.equals(provider)) return "自定义";
+        return "DeepSeek";
+    }
+
+    private String normalizeProvider(String provider) {
         if (PROVIDER_DEEPSEEK.equals(provider)
                 || PROVIDER_OPENAI.equals(provider)
                 || PROVIDER_SILICONFLOW.equals(provider)
@@ -78,26 +289,46 @@ public class Settings {
         return PROVIDER_CUSTOM;
     }
 
-    public void setProvider(String provider) {
-        if (!PROVIDER_DEEPSEEK.equals(provider)
-                && !PROVIDER_OPENAI.equals(provider)
-                && !PROVIDER_SILICONFLOW.equals(provider)
-                && !PROVIDER_MOONSHOT.equals(provider)
-                && !PROVIDER_OPENROUTER.equals(provider)) provider = PROVIDER_CUSTOM;
-        p.edit().putString("chat_provider", provider).apply();
-        if (!PROVIDER_DEEPSEEK.equals(provider) && isSearchEnabled()) {
-            setSearchEnabled(false);
-        }
+    private String getDefaultBase(String provider) {
+        if (PROVIDER_OPENAI.equals(provider)) return "https://api.openai.com/v1";
+        if (PROVIDER_SILICONFLOW.equals(provider)) return "https://api.siliconflow.cn/v1";
+        if (PROVIDER_MOONSHOT.equals(provider)) return "https://api.moonshot.cn/v1";
+        if (PROVIDER_OPENROUTER.equals(provider)) return "https://openrouter.ai/api/v1";
+        if (PROVIDER_CUSTOM.equals(provider)) return "";
+        return DEFAULT_DS_BASE;
     }
 
-    public String getProviderName() {
-        String provider = getProvider();
-        if (PROVIDER_OPENAI.equals(provider)) return "OpenAI";
-        if (PROVIDER_SILICONFLOW.equals(provider)) return "硅基流动";
-        if (PROVIDER_MOONSHOT.equals(provider)) return "Moonshot";
-        if (PROVIDER_OPENROUTER.equals(provider)) return "OpenRouter";
-        if (PROVIDER_CUSTOM.equals(provider)) return "自定义";
-        return "DeepSeek";
+    private String getDefaultModel(String provider) {
+        if (PROVIDER_OPENAI.equals(provider)) return "gpt-4o-mini";
+        if (PROVIDER_SILICONFLOW.equals(provider)) return "deepseek-ai/DeepSeek-V3";
+        if (PROVIDER_MOONSHOT.equals(provider)) return "moonshot-v1-8k";
+        if (PROVIDER_OPENROUTER.equals(provider)) return "openai/gpt-4o-mini";
+        if (PROVIDER_CUSTOM.equals(provider)) return "";
+        return DEFAULT_DS_MODEL;
+    }
+
+    private String getLegacyProvider() {
+        return normalizeProvider(s("chat_provider", PROVIDER_DEEPSEEK));
+    }
+
+    private String getLegacyBase() {
+        String provider = getLegacyProvider();
+        String v = s("provider_base_" + provider, "").trim();
+        if (TextUtils.isEmpty(v)) v = s("ds_base", "").trim();
+        return TextUtils.isEmpty(v) ? getDefaultBase(provider) : v;
+    }
+
+    private String getLegacyModel() {
+        String provider = getLegacyProvider();
+        String v = s("provider_model_" + provider, "").trim();
+        if (TextUtils.isEmpty(v)) v = s("ds_model", "").trim();
+        return TextUtils.isEmpty(v) ? getDefaultModel(provider) : v;
+    }
+
+    private String getLegacyApiKey() {
+        String provider = getLegacyProvider();
+        if (PROVIDER_DEEPSEEK.equals(provider)) return getDeepSeekKey();
+        return secrets.decrypt(s("provider_key_" + provider, ""));
     }
 
     public String getProviderDefaultBase() {
@@ -121,18 +352,15 @@ public class Settings {
     }
 
     public String getApiKey() {
-        String provider = getProvider();
-        if (PROVIDER_DEEPSEEK.equals(provider)) return getDeepSeekKey();
-        return secrets.decrypt(s("provider_key_" + provider, ""));
+        return getActiveProviderProfile().apiKey;
     }
 
     public void setApiKey(String value) {
-        String provider = getProvider();
-        String encrypted = secrets.encrypt(value == null ? "" : value.trim());
-        if (PROVIDER_DEEPSEEK.equals(provider)) {
-            p.edit().putString("ds_key", encrypted).apply();
-        } else {
-            p.edit().putString("provider_key_" + provider, encrypted).apply();
+        ProviderProfile active = getActiveProviderProfile();
+        updateProviderProfile(active.id, null, null, null, null,
+                value == null ? "" : value.trim());
+        if (PROVIDER_DEEPSEEK.equals(active.provider)) {
+            setDeepSeekKey(value);
         }
     }
 
@@ -153,12 +381,9 @@ public class Settings {
     }
 
     public String getProviderBase() {
-        String provider = getProvider();
-        String v = s("provider_base_" + provider, "").trim();
-        if (TextUtils.isEmpty(v)) {
-            if (PROVIDER_DEEPSEEK.equals(provider)) v = s("ds_base", DEFAULT_DS_BASE).trim();
-            if (TextUtils.isEmpty(v)) v = getProviderDefaultBase();
-        }
+        ProviderProfile profile = getActiveProviderProfile();
+        String v = profile.base;
+        if (TextUtils.isEmpty(v)) v = getDefaultBase(profile.provider);
         while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
         return v;
     }
@@ -168,10 +393,9 @@ public class Settings {
     }
 
     public void setProviderBase(String value) {
-        String provider = getProvider();
-        String base = value == null ? "" : value.trim();
-        p.edit().putString("provider_base_" + provider, base).apply();
-        if (PROVIDER_DEEPSEEK.equals(provider)) p.edit().putString("ds_base", base).apply();
+        ProviderProfile active = getActiveProviderProfile();
+        updateProviderProfile(active.id, null, null,
+                value == null ? "" : value.trim(), null, null);
     }
 
     /** Accepts either an API root or a full /chat/completions URL. */
@@ -224,22 +448,18 @@ public class Settings {
     }
 
     public String getModel() {
-        String provider = getProvider();
-        String v = s("provider_model_" + provider, "").trim();
-        if (TextUtils.isEmpty(v)) {
-            if (PROVIDER_DEEPSEEK.equals(provider)) v = s("ds_model", DEFAULT_DS_MODEL).trim();
-            if (TextUtils.isEmpty(v)) v = getProviderDefaultModel();
-        }
+        ProviderProfile profile = getActiveProviderProfile();
+        String v = profile.model;
+        if (TextUtils.isEmpty(v)) v = getDefaultModel(profile.provider);
         if ("deepseek-chat".equals(v) || "deepseek-reasoner".equals(v)
                 || "deepseek-v4-flash".equals(v)) v = DEFAULT_DS_MODEL;
         return v;
     }
 
     public void setModel(String value) {
-        String provider = getProvider();
-        String model = value == null ? "" : value.trim();
-        p.edit().putString("provider_model_" + provider, model).apply();
-        if (PROVIDER_DEEPSEEK.equals(provider)) p.edit().putString("ds_model", model).apply();
+        ProviderProfile active = getActiveProviderProfile();
+        updateProviderProfile(active.id, null, null, null,
+                value == null ? "" : value.trim(), null);
     }
 
     public boolean isThinking() {

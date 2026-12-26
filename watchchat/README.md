@@ -10,7 +10,7 @@ Kei 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端
 
 - **官方风极简 UI**：黑色 AMOLED 界面、DeepSeek 蓝、欢迎页、气泡对话、极简输入栏
 - **流式对话**：DeepSeek V4 Flash，边生成边显示，可停止
-- **多供应商选择**：可在设置中切换 DeepSeek、OpenAI、硅基流动、Moonshot、OpenRouter 或自定义 OpenAI-compatible 接口；各供应商独立保存 API Key、接口地址和模型
+- **多供应商配置档案**：可保存多个 DeepSeek、OpenAI、硅基流动、Moonshot、OpenRouter 或自定义 OpenAI-compatible 配置，并一键切换；各档案独立保存名称、API Key、接口地址和模型
 - **深度思考**：V4 思考模式，折叠显示“已深度思考 · N 秒”，点开看思考过程
 - **联网搜索**：输入框左侧地球按钮，开启后先调用 DeepSeek Search API，再基于网页资料回答，并显示“来源 · N 个网页”
 - **隐私空间**：菜单进入，四位数字密码；隐私对话只在隐私空间可见，普通历史完全过滤
