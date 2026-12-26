@@ -65,14 +65,14 @@ docs/                 README 截图
 bash watchchat/build.sh
 ```
 
-产物：`watchchat/build/DeepSeekWear-v1.8.2-special.apk`
+产物：`watchchat/build/Kei-v1.8.2-special.apk`
 
 如果没有该目录，请按 `watchchat/build.sh` 顶部的变量准备工具链，或修改路径。
 
 ## 安装
 
 ```bash
-adb install -r out/DeepSeekWear-v1.8.2-special.apk
+adb install -r out/Kei-v1.8.2-special.apk
 ```
 
 ## 配置

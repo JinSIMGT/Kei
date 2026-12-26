@@ -62,13 +62,13 @@ Kei 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端
 APK：
 
 ```text
-out/DeepSeekWear-v1.8.2-special.apk
+out/Kei-v1.8.2-special.apk
 ```
 
 安装方式（任选）：
 
 ```bash
-adb install -r out/DeepSeekWear-v1.8.2-special.apk
+adb install -r out/Kei-v1.8.2-special.apk
 ```
 
 或把手表连电脑，用“安卓手表 ADB 实用工具箱”安装 APK。
@@ -312,8 +312,8 @@ bash watchchat/build.sh
 产物：
 
 ```text
-watchchat/build/DeepSeekWear-v1.8.2-special.apk
-out/DeepSeekWear-v1.8.2-special.apk
+watchchat/build/Kei-v1.8.2-special.apk
+out/Kei-v1.8.2-special.apk
 ```
 
 当前 APK 使用 debug keystore 签名，适合个人侧载；如需上架应用商店，请换成正式签名。
