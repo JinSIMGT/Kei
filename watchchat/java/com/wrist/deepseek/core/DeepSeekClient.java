@@ -39,6 +39,10 @@ public class DeepSeekClient {
         void done(List<ModelOption> models, String error);
     }
 
+    public interface BalanceCallback {
+        void done(List<String> balances, String error);
+    }
+
     public interface SearchPlanCallback {
         void done(SearchPlan plan, String error);
     }
@@ -65,6 +69,7 @@ public class DeepSeekClient {
 
     private static final int MAX_MODELS_RESPONSE_BYTES = 2 * 1024 * 1024;
     private static final int MAX_SEARCH_PLAN_RESPONSE_BYTES = 32 * 1024;
+    private static final int MAX_BALANCE_RESPONSE_BYTES = 32 * 1024;
     public static final int MAX_MODELS_TO_SHOW = 100;
     private static final String[] NON_CHAT_MODEL_MARKERS = {
             "asr", "whisper", "paraformer", "sensevoice", "tts", "speech",
@@ -253,6 +258,62 @@ public class DeepSeekClient {
         } catch (Exception e) {
             callback.done(Collections.emptyList(),
                     e.getMessage() == null ? "读取模型列表失败" : e.getMessage());
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    public void fetchBalance(Settings settings, BalanceCallback callback) {
+        HttpURLConnection connection = null;
+        try {
+            if (!Settings.PROVIDER_DEEPSEEK.equals(settings.getProvider())) {
+                callback.done(Collections.<String>emptyList(), "账户余额查询仅支持 DeepSeek");
+                return;
+            }
+            if (!settings.hasApiKey()) {
+                callback.done(Collections.<String>emptyList(), "请先配置 DeepSeek API Key");
+                return;
+            }
+            String base = settings.getDeepSeekBase();
+            if (base.endsWith("/chat/completions")) {
+                base = base.substring(0, base.length() - "/chat/completions".length());
+            }
+            if (base.endsWith("/v1")) {
+                base = base.substring(0, base.length() - "/v1".length());
+            }
+            connection = Http.open(base + "/user/balance", 15000, 30000);
+            connection.setRequestMethod("GET");
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("Authorization", "Bearer " + settings.getApiKey());
+            int code = connection.getResponseCode();
+            if (code != HttpURLConnection.HTTP_OK) {
+                callback.done(Collections.<String>emptyList(),
+                        Http.apiMessage(code, Http.errorBody(connection)));
+                return;
+            }
+
+            JSONObject root = new JSONObject(readLimited(
+                    connection.getInputStream(), MAX_BALANCE_RESPONSE_BYTES));
+            JSONArray entries = root.optJSONArray("balance_infos");
+            if (entries == null || entries.length() == 0) {
+                throw new IOException("余额服务没有返回可用的余额信息");
+            }
+            List<String> balances = new ArrayList<>();
+            for (int i = 0; i < entries.length(); i++) {
+                JSONObject entry = entries.optJSONObject(i);
+                if (entry == null) continue;
+                String currency = entry.optString("currency", "").trim();
+                String total = entry.optString("total_balance", "").trim();
+                if (currency.isEmpty() || total.isEmpty()) continue;
+                balances.add(currency + " " + total);
+            }
+            if (balances.isEmpty()) {
+                throw new IOException("余额服务返回格式不正确");
+            }
+            callback.done(balances, null);
+        } catch (Exception e) {
+            callback.done(Collections.<String>emptyList(),
+                    e.getMessage() == null ? "读取 DeepSeek 余额失败" : e.getMessage());
         } finally {
             if (connection != null) connection.disconnect();
         }

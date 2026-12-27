@@ -33,6 +33,7 @@ final class ModelPickerPopup {
     private int popupWidth;
     private int popupXOffset;
     private int requestGeneration;
+    private int balanceGeneration;
     private TextView button;
 
     ModelPickerPopup(Activity activity, Settings settings, Runnable onModelChanged) {
@@ -98,8 +99,11 @@ final class ModelPickerPopup {
         actions.setOrientation(LinearLayout.HORIZONTAL);
         panel.addView(actions, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(activity, 32)));
-        addAction(actions, "重新获取", IconView.GLOBE, this::loadModels);
-        addAction(actions, "手动输入", IconView.EDIT, this::manualInput);
+        addIconAction(actions, IconView.GLOBE, "从云端拉取模型", this::loadModels);
+        addIconAction(actions, IconView.EDIT, "手动填写模型 ID", this::manualInput);
+        if (Settings.PROVIDER_DEEPSEEK.equals(settings.getProvider())) {
+            addBalanceAction(actions);
+        }
 
         int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
         popupWidth = Math.min(Ui.dp(activity, 260), screenWidth - Ui.dp(activity, 12));
@@ -122,6 +126,7 @@ final class ModelPickerPopup {
                 anchor = null;
                 panel = null;
                 requestGeneration++;
+                balanceGeneration++;
             }
         });
         popup = current;
@@ -264,27 +269,71 @@ final class ModelPickerPopup {
                 });
     }
 
-    private void addAction(LinearLayout container, String label, int icon, Runnable action) {
+    private void addIconAction(LinearLayout container, int icon, String description,
+                               Runnable action) {
         LinearLayout row = new LinearLayout(activity);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(activity, 5), 0, Ui.dp(activity, 4), 0);
+        row.setGravity(Gravity.CENTER);
         row.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, activity));
         row.setClickable(true);
-        row.addView(new IconView(activity, icon, Ui.MUTED, 16),
-                new LinearLayout.LayoutParams(Ui.dp(activity, 20), Ui.dp(activity, 20)));
-        TextView text = Ui.text(activity, label, 10, Ui.MUTED);
-        text.setSingleLine(true);
-        text.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        textParams.leftMargin = Ui.dp(activity, 4);
-        row.addView(text, textParams);
+        IconView image = new IconView(activity, icon, Ui.MUTED, 18);
+        row.addView(image, new LinearLayout.LayoutParams(Ui.dp(activity, 24),
+                Ui.dp(activity, 24)));
+        row.setContentDescription(description);
         row.setOnClickListener(v -> action.run());
         LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
         if (container.getChildCount() > 0) rowParams.leftMargin = Ui.dp(activity, 4);
         container.addView(row, rowParams);
+    }
+
+    private void addBalanceAction(LinearLayout container) {
+        TextView balance = Ui.mediumText(activity, "余额", 9, Ui.MUTED);
+        balance.setSingleLine(true);
+        balance.setEllipsize(TextUtils.TruncateAt.END);
+        balance.setGravity(Gravity.CENTER);
+        balance.setPadding(Ui.dp(activity, 2), 0, Ui.dp(activity, 2), 0);
+        balance.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, activity));
+        balance.setClickable(true);
+        balance.setContentDescription("查询 DeepSeek 账户余额");
+        balance.setOnClickListener(v -> loadBalance(balance));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        params.leftMargin = Ui.dp(activity, 4);
+        container.addView(balance, params);
+    }
+
+    private void loadBalance(TextView balanceView) {
+        if (!settings.hasApiKey()) {
+            Ui.toast(activity, "请先配置 DeepSeek API Key");
+            return;
+        }
+        final PopupWindow currentPopup = popup;
+        if (currentPopup == null || !currentPopup.isShowing()) return;
+        final int request = ++balanceGeneration;
+        balanceView.setText("查询中");
+        balanceView.setContentDescription("正在查询 DeepSeek 账户余额");
+        App.IO.execute(() -> new DeepSeekClient().fetchBalance(settings, (balances, error) ->
+                App.MAIN.post(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()
+                            || request != balanceGeneration || popup != currentPopup
+                            || !currentPopup.isShowing()) return;
+                    if (error != null) {
+                        balanceView.setText("余额");
+                        balanceView.setContentDescription("查询 DeepSeek 账户余额");
+                        Ui.toast(activity, "余额查询失败：" + error);
+                        return;
+                    }
+                    String fullBalance = TextUtils.join(" · ", balances);
+                    balanceView.setText(shortBalance(balances.get(0)));
+                    balanceView.setContentDescription("DeepSeek 账户余额：" + fullBalance);
+                    if (balances.size() > 1) Ui.toast(activity, "DeepSeek 余额：" + fullBalance);
+                })));
+    }
+
+    private String shortBalance(String balance) {
+        if (balance.startsWith("CNY ")) return "¥" + balance.substring(4);
+        if (balance.startsWith("USD ")) return "$" + balance.substring(4);
+        return balance;
     }
 
     void dismiss() {
