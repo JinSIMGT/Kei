@@ -27,6 +27,7 @@ public class App extends Application {
         instance = this;
         settings = new Settings(this);
         store = new ChatStore(this);
+        store.removePrivateConversations();
         store.repairInterrupted();
     }
 

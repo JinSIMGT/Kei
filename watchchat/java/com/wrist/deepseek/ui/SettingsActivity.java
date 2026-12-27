@@ -24,6 +24,7 @@ import com.wrist.deepseek.App;
 import com.wrist.deepseek.core.AdbShellClient;
 import com.wrist.deepseek.core.ChatStore;
 import com.wrist.deepseek.core.DeepSeekClient;
+import com.wrist.deepseek.core.DeepSeekClient.ModelOption;
 import com.wrist.deepseek.core.Settings;
 import com.wrist.deepseek.core.Subject;
 import com.wrist.deepseek.core.SetupServer;
@@ -40,6 +41,11 @@ public class SettingsActivity extends ScaledActivity {
     private Settings settings;
     private ChatStore store;
     private ScrollView scroll;
+    private LinearLayout content;
+    private TextView pageTitle;
+    private TextView backButton;
+    private TextView aboutButton;
+    private final List<String> pageStack = new ArrayList<>();
     private TextView dsKeyValue;
     private TextView dsBaseValue;
     private TextView modelValue;
@@ -50,8 +56,7 @@ public class SettingsActivity extends ScaledActivity {
     private TextView asrModelValue;
     private TextView subjectValue;
     private TextView latexValue;
-    private TextView privacyValue;
-    private TextView personalizationValue;
+    private TextView scaleValue;
     private TextView locationPermissionValue;
     private SetupServer server;
     private Dialog phoneDialog;
@@ -68,8 +73,10 @@ public class SettingsActivity extends ScaledActivity {
         refreshValues();
         String focus = getIntent().getStringExtra("focus");
         if ("deepseek".equals(focus)) {
+            openPage("ai");
             scroll.postDelayed(() -> editKey(true), 260);
         } else if ("asr".equals(focus)) {
+            openPage("voice");
             scroll.postDelayed(() -> editKey(false), 260);
         } else if ("phone".equals(focus)) {
             scroll.postDelayed(this::openPhoneSetup, 260);
@@ -79,9 +86,7 @@ public class SettingsActivity extends ScaledActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (personalizationValue != null) {
-            personalizationValue.setText(settings.isSideMenu() ? "侧滑菜单" : "底部菜单");
-        }
+        if (scaleValue != null) scaleValue.setText(Math.round(settings.getUiScale() * 100) + "%");
         if (locationPermissionValue != null) {
             locationPermissionValue.setText(locationPermissionLabel());
         }
@@ -125,18 +130,27 @@ public class SettingsActivity extends ScaledActivity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
+        bar.setBackgroundColor(Ui.SURFACE);
+        bar.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
         root.addView(bar, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 45)));
-        IconView back = new IconView(this, IconView.BACK, Ui.TEXT, 34);
-        back.setBackground(Ui.ripple(0x1FFFFFFF, 17, this));
-        back.setOnClickListener(v -> finish());
-        bar.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
-        TextView title = Ui.mediumText(this, "设置", 16, Ui.TEXT);
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 30)));
+        backButton = Ui.text(this, "返回", 11, Ui.TEXT);
+        backButton.setGravity(Gravity.CENTER);
+        backButton.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
+        backButton.setClickable(true);
+        backButton.setOnClickListener(v -> goBack());
+        bar.addView(backButton, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 26)));
+        pageTitle = Ui.mediumText(this, "设置", 13, Ui.TEXT);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         tlp.leftMargin = Ui.dp(this, 6);
-        bar.addView(title, tlp);
+        bar.addView(pageTitle, tlp);
+        aboutButton = Ui.text(this, "关于", 11, Ui.TEXT);
+        aboutButton.setGravity(Gravity.CENTER);
+        aboutButton.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
+        aboutButton.setClickable(true);
+        aboutButton.setOnClickListener(v -> about());
+        bar.addView(aboutButton, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 26)));
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -144,14 +158,123 @@ public class SettingsActivity extends ScaledActivity {
         root.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        LinearLayout content = new LinearLayout(this);
+        content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(Ui.dp(this, 10), Ui.dp(this, 2), Ui.dp(this, 10), Ui.dp(this, 24));
+        content.setPadding(Ui.dp(this, 10), Ui.dp(this, 2), Ui.dp(this, 10), Ui.dp(this, 12));
         scroll.addView(content, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // Model provider
-        content.addView(sectionTitle("模型供应商"));
+        setContentView(root);
+        root.requestApplyInsets();
+        pageStack.clear();
+        pageStack.add("home");
+        renderPage();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (pageStack.size() > 1) {
+            goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    private void goBack() {
+        if (pageStack.size() > 1) {
+            pageStack.remove(pageStack.size() - 1);
+            renderPage();
+        } else {
+            finish();
+        }
+    }
+
+    private void openPage(String page) {
+        pageStack.add(page);
+        renderPage();
+    }
+
+    private void renderPage() {
+        String page = pageStack.get(pageStack.size() - 1);
+        content.removeAllViews();
+        clearPageValues();
+        pageTitle.setText(getPageTitle(page));
+        backButton.setText(pageStack.size() > 1 ? "返回" : "关闭");
+        aboutButton.setVisibility("home".equals(page) ? View.VISIBLE : View.GONE);
+        if ("home".equals(page)) {
+            buildHomePage();
+        } else if ("ai".equals(page)) {
+            buildAiPage();
+        } else if ("voice".equals(page)) {
+            buildVoicePage();
+        } else if ("device".equals(page)) {
+            buildDevicePage();
+        } else if ("appearance".equals(page)) {
+            buildAppearancePage();
+        } else if ("data".equals(page)) {
+            buildDataPage();
+        } else if ("diagnostics".equals(page)) {
+            buildDiagnosticsPage();
+        }
+        refreshValues();
+        scroll.scrollTo(0, 0);
+    }
+
+    private void clearPageValues() {
+        dsKeyValue = null;
+        dsBaseValue = null;
+        modelValue = null;
+        providerProfileValue = null;
+        providerValue = null;
+        asrKeyValue = null;
+        asrServiceValue = null;
+        asrModelValue = null;
+        subjectValue = null;
+        latexValue = null;
+        scaleValue = null;
+        locationPermissionValue = null;
+    }
+
+    private String getPageTitle(String page) {
+        if ("ai".equals(page)) return "AI 服务";
+        if ("voice".equals(page)) return "语音与回答";
+        if ("device".equals(page)) return "设备与权限";
+        if ("appearance".equals(page)) return "外观与交互";
+        if ("data".equals(page)) return "数据管理";
+        if ("diagnostics".equals(page)) return "帮助与诊断";
+        return "设置";
+    }
+
+    private void buildHomePage() {
+        content.addView(sectionTitle("设置分类"));
+        LinearLayout categories = sectionCard();
+        content.addView(categories);
+        addRow(categories, IconView.SPARK, "AI 服务",
+                settings.getActiveProviderProfileName() + " · " + settings.getProviderName(),
+                v -> openPage("ai"), false);
+        addRow(categories, IconView.MIC, "语音与回答",
+                asrLabel() + " · " + Subject.label(settings.getSubjectMode()),
+                v -> openPage("voice"), false);
+        addRow(categories, IconView.GLOBE, "设备与权限",
+                settings.isDeviceContextEnabled() ? "时间与位置已启用" : "时间与位置已关闭",
+                v -> openPage("device"), false);
+        addRow(categories, IconView.MENU, "外观与交互", "显示、缩放与手机配置",
+                v -> openPage("appearance"), false);
+        addRow(categories, IconView.TRASH, "数据管理", "聊天记录清理",
+                v -> openPage("data"), false);
+        addRow(categories, IconView.CHECK, "帮助与诊断", "教程与 LaTeX 显示诊断",
+                v -> openPage("diagnostics"), true);
+
+        TextView savedNote = Ui.text(this, "设置更改会自动保存", 10, Ui.DIM);
+        savedNote.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams savedLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 32));
+        savedLp.topMargin = Ui.dp(this, 4);
+        content.addView(savedNote, savedLp);
+    }
+
+    private void buildAiPage() {
+        content.addView(sectionTitle("AI 通道"));
         LinearLayout dsCard = sectionCard();
         content.addView(dsCard);
         providerProfileValue = addRow(dsCard, IconView.SPARK, "配置档案",
@@ -160,17 +283,23 @@ public class SettingsActivity extends ScaledActivity {
                 v -> chooseProvider(), false);
         dsKeyValue = addRow(dsCard, IconView.EDIT, "API Key", "未设置", v -> editApiKey(), false);
         dsBaseValue = addRow(dsCard, IconView.GLOBE, "接口地址", "", v -> editBase(), false);
-        modelValue = addRow(dsCard, IconView.SPARK, "对话模型", "", v -> editModel(), false);
-        addSwitchRow(dsCard, IconView.GLOBE, "联网搜索", settings.isSearchEnabled(), value -> {
+        modelValue = addRow(dsCard, IconView.SPARK, "对话模型", "", v -> chooseModel(), false);
+        addSwitchRow(dsCard, IconView.GLOBE, "智能联网搜索", settings.isSearchEnabled(), value -> {
             if (value && !Settings.PROVIDER_DEEPSEEK.equals(settings.getProvider())) {
                 Ui.toast(this, "联网搜索目前仅支持 DeepSeek");
                 return;
             }
             settings.setSearchEnabled(value);
         }, false);
+        addRow(dsCard, IconView.MORE, "智能搜索说明", "会额外调用一次聊天模型", v ->
+                Widgets.showInfo(this, "智能联网搜索",
+                        "每条消息会先调用当前聊天模型判断是否需要实时资料，并在需要时优化搜索词。"
+                                + "这会增加一次模型请求的耗时和费用；只有判断需要时才调用 DeepSeek Search API。",
+                        "知道了"), false);
         addRow(dsCard, IconView.CHECK, "测试连接", "确认 Key 是否可用", v -> testConnection(), true);
+    }
 
-        // Voice
+    private void buildVoicePage() {
         content.addView(sectionTitle("语音输入"));
         LinearLayout voiceCard = sectionCard();
         content.addView(voiceCard);
@@ -198,8 +327,15 @@ public class SettingsActivity extends ScaledActivity {
         addSwitchRow(voiceCard, IconView.SPEAKER, "自动朗读回复", settings.isTtsEnabled(), value -> {
             settings.setTtsEnabled(value);
         }, true);
+        content.addView(sectionTitle("回答风格"));
+        LinearLayout answerCard = sectionCard();
+        content.addView(answerCard);
+        addSwitchRow(answerCard, IconView.SPARK, "回答更简洁", settings.isCompactPrompt(), value -> {
+            settings.setCompactPrompt(value);
+        }, true);
+    }
 
-        // On-demand device context
+    private void buildDevicePage() {
         content.addView(sectionTitle("时间与位置"));
         LinearLayout contextCard = sectionCard();
         content.addView(contextCard);
@@ -217,7 +353,6 @@ public class SettingsActivity extends ScaledActivity {
                                 + "读取到的上下文会发送给当前配置的模型服务。",
                         "知道了"), true);
 
-        // Local ADB
         content.addView(sectionTitle("本机 ADB"));
         LinearLayout adbCard = sectionCard();
         content.addView(adbCard);
@@ -233,39 +368,54 @@ public class SettingsActivity extends ScaledActivity {
                         "知道了"), false);
         addRow(adbCard, IconView.CHECK, "测试本机 ADB", "127.0.0.1:5555",
                 v -> testLocalAdb(), true);
+    }
 
-        // General
-        content.addView(sectionTitle("通用"));
-        LinearLayout general = sectionCard();
-        content.addView(general);
-        addRow(general, IconView.PHONE, "用手机配置", "推荐 · 不用在手表上打字", v -> openPhoneSetup(), false);
-        addSwitchRow(general, IconView.SPARK, "回答更简洁", settings.isCompactPrompt(), value -> {
-            settings.setCompactPrompt(value);
+    private void buildAppearancePage() {
+        content.addView(sectionTitle("显示与配置"));
+        LinearLayout appearance = sectionCard();
+        content.addView(appearance);
+        addRow(appearance, IconView.PHONE, "用手机配置", "推荐 · 不用在手表上打字",
+                v -> openPhoneSetup(), false);
+        addSwitchRow(appearance, IconView.MORE, "显示左上角时间", settings.isShowClock(), value -> {
+            settings.setShowClock(value);
+            Ui.toast(this, value ? "已显示时间" : "已关闭时间显示");
         }, false);
-        personalizationValue = addRow(general, IconView.MENU, "个性化",
-                settings.isSideMenu() ? "侧滑菜单" : "底部菜单",
-                v -> openPersonalization(), false);
-        privacyValue = addRow(general, IconView.LOCK, "隐私空间", "未设置", v -> openPrivacySettings(), false);
-        latexValue = addRow(general, IconView.SPARK, "LaTeX 诊断", "无", v -> showLatexDiagnostics(), false);
-        addRow(general, IconView.TRASH, "清空普通对话", "隐私空间会保留", v -> clearAll(), false);
-        addRow(general, IconView.SPARK, "使用教程", "4 步上手", v -> openTutorial(), false);
-        addRow(general, IconView.MORE, "关于", "版本与隐私", v -> about(), true);
+        scaleValue = addRow(appearance, IconView.MORE, "界面缩放",
+                Math.round(settings.getUiScale() * 100) + "%", v -> openScaleSettings(), true);
+    }
 
-        setContentView(root);
-        root.requestApplyInsets();
+    private void buildDataPage() {
+        content.addView(sectionTitle("聊天记录"));
+        LinearLayout dataCard = sectionCard();
+        content.addView(dataCard);
+        addRow(dataCard, IconView.TRASH, "清空全部对话", "删除所有聊天记录",
+                v -> clearAll(), true);
+    }
+
+    private void buildDiagnosticsPage() {
+        content.addView(sectionTitle("诊断"));
+        LinearLayout diagnosticCard = sectionCard();
+        content.addView(diagnosticCard);
+        latexValue = addRow(diagnosticCard, IconView.SPARK, "LaTeX 诊断", "无",
+                v -> showLatexDiagnostics(), true);
+        content.addView(sectionTitle("帮助"));
+        LinearLayout helpCard = sectionCard();
+        content.addView(helpCard);
+        addRow(helpCard, IconView.CHECK, "使用教程", "4 步上手",
+                v -> openTutorial(), true);
     }
 
     private TextView sectionTitle(String title) {
-        TextView t = Ui.mediumText(this, title, 11, Ui.DIM);
-        t.setPadding(Ui.dp(this, 5), Ui.dp(this, 15), 0, Ui.dp(this, 6));
+        TextView t = Ui.mediumText(this, title, 11, Ui.MUTED);
+        t.setPadding(Ui.dp(this, 3), Ui.dp(this, 9), 0, Ui.dp(this, 4));
         return t;
     }
 
     private LinearLayout sectionCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.roundStroke(0xFF141419, 15, Ui.BORDER, 1, this));
-        card.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 2));
+        card.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
+        card.setPadding(0, Ui.dp(this, 1), 0, Ui.dp(this, 1));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         card.setLayoutParams(lp);
@@ -278,33 +428,33 @@ public class SettingsActivity extends ScaledActivity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(Ui.dp(this, 11), 0, Ui.dp(this, 9), 0);
-        row.setBackground(Ui.ripple(0x1FFFFFFF, 13, this));
+        row.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
         row.setClickable(true);
         row.setOnClickListener(click);
 
         IconView ic = new IconView(this, icon, Ui.MUTED, 19);
         ic.setClickable(false);
         row.addView(ic);
-        TextView t = Ui.text(this, title, 13.5f, Ui.TEXT);
+        TextView t = Ui.text(this, title, 12, Ui.TEXT);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         tlp.leftMargin = Ui.dp(this, 10);
         row.addView(t, tlp);
-        TextView v = Ui.text(this, value, 10.5f, Ui.DIM);
+        TextView v = Ui.text(this, value, 10, Ui.DIM);
         v.setMaxLines(1);
         v.setEllipsize(TextUtils.TruncateAt.END);
         v.setGravity(Gravity.END);
         v.setMaxWidth(Ui.dp(this, 128));
         row.addView(v);
         if (!last) {
-            IconView chevron = new IconView(this, IconView.CHEVRON_RIGHT, 0xFF50505C, 14);
+            IconView chevron = new IconView(this, IconView.CHEVRON_RIGHT, Ui.DIM, 14);
             chevron.setClickable(false);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.dp(this, 14), Ui.dp(this, 14));
             clp.leftMargin = Ui.dp(this, 2);
             row.addView(chevron, clp);
         }
         card.addView(row, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 49)));
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 40)));
         if (!last) addDivider(card);
         return v;
     }
@@ -316,11 +466,11 @@ public class SettingsActivity extends ScaledActivity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(Ui.dp(this, 11), 0, Ui.dp(this, 10), 0);
         row.setClickable(true);
-        row.setBackground(Ui.ripple(0x1FFFFFFF, 13, this));
+        row.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
         IconView ic = new IconView(this, icon, Ui.MUTED, 19);
         ic.setClickable(false);
         row.addView(ic);
-        TextView t = Ui.text(this, title, 13.5f, Ui.TEXT);
+        TextView t = Ui.text(this, title, 12, Ui.TEXT);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         tlp.leftMargin = Ui.dp(this, 10);
@@ -334,7 +484,7 @@ public class SettingsActivity extends ScaledActivity {
                 new int[]{Color.WHITE, 0xFFD8D8DE}));
         sw.setTrackTintList(new ColorStateList(
                 new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
-                new int[]{Ui.ACCENT, 0xFF3A3A46}));
+                new int[]{Ui.TEXT, Ui.BORDER}));
         row.addView(sw, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 32)));
         row.setOnClickListener(v -> {
@@ -343,7 +493,7 @@ public class SettingsActivity extends ScaledActivity {
             listener.onChanged(next);
         });
         card.addView(row, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 49)));
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 40)));
         if (!last) addDivider(card);
     }
 
@@ -361,32 +511,34 @@ public class SettingsActivity extends ScaledActivity {
     }
 
     private void refreshValues() {
-        if (dsKeyValue == null) return;
-        providerProfileValue.setText(settings.getActiveProviderProfileName());
-        providerValue.setText(settings.getProviderName());
-        dsKeyValue.setText(settings.hasApiKey() ? settings.keyHint(settings.getApiKey()) : "未设置");
-        dsKeyValue.setTextColor(settings.hasApiKey() ? Ui.MUTED : Ui.ERROR);
-        dsBaseValue.setText(hostOf(settings.getDeepSeekBase()));
-        modelValue.setText(settings.getModel());
-        if (settings.isDeepSeekAsr()) {
-            asrKeyValue.setText(settings.hasDeepSeekKey()
-                    ? "使用 DeepSeek Key · " + settings.keyHint(settings.getDeepSeekKey())
-                    : "请先设置 DeepSeek Key");
-            asrKeyValue.setTextColor(settings.hasDeepSeekKey() ? Ui.MUTED : Ui.ERROR);
-        } else {
-            asrKeyValue.setText(settings.hasAsrKey() ? settings.keyHint(settings.getAsrKey()) : "未设置");
-            asrKeyValue.setTextColor(settings.hasAsrKey() ? Ui.MUTED : Ui.ERROR);
+        if (providerProfileValue != null) {
+            providerProfileValue.setText(settings.getActiveProviderProfileName());
         }
-        asrServiceValue.setText(asrLabel());
-        asrModelValue.setText(modelLabel());
+        if (providerValue != null) providerValue.setText(settings.getProviderName());
+        if (dsKeyValue != null) {
+            dsKeyValue.setText(settings.hasApiKey() ? settings.keyHint(settings.getApiKey()) : "未设置");
+            dsKeyValue.setTextColor(settings.hasApiKey() ? Ui.MUTED : Ui.ERROR);
+        }
+        if (dsBaseValue != null) dsBaseValue.setText(hostOf(settings.getDeepSeekBase()));
+        if (modelValue != null) modelValue.setText(settings.getModelDisplayName());
+        if (asrKeyValue != null) {
+            if (settings.isDeepSeekAsr()) {
+                asrKeyValue.setText(settings.hasDeepSeekKey()
+                        ? "使用 DeepSeek Key · " + settings.keyHint(settings.getDeepSeekKey())
+                        : "请先设置 DeepSeek Key");
+                asrKeyValue.setTextColor(settings.hasDeepSeekKey() ? Ui.MUTED : Ui.ERROR);
+            } else {
+                asrKeyValue.setText(settings.hasAsrKey()
+                        ? settings.keyHint(settings.getAsrKey()) : "未设置");
+                asrKeyValue.setTextColor(settings.hasAsrKey() ? Ui.MUTED : Ui.ERROR);
+            }
+        }
+        if (asrServiceValue != null) asrServiceValue.setText(asrLabel());
+        if (asrModelValue != null) asrModelValue.setText(modelLabel());
         if (subjectValue != null) subjectValue.setText(Subject.label(settings.getSubjectMode()));
         if (latexValue != null) {
             int n = MathDiagnostics.count(this);
             latexValue.setText(n == 0 ? "无" : n + " 个未支持命令");
-        }
-        if (privacyValue != null) {
-            privacyValue.setText(settings.hasPrivacyPin() ? "已设置 · 可修改" : "未设置");
-            privacyValue.setTextColor(settings.hasPrivacyPin() ? Ui.MUTED : Ui.DIM);
         }
     }
 
@@ -640,11 +792,79 @@ public class SettingsActivity extends ScaledActivity {
     }
 
     private void editModel() {
-        Widgets.showInput(this, "对话模型", "deepseek-flash 或 deepseek-v4-pro",
+        Widgets.showInput(this, "手动输入模型 ID", "例如 deepseek-flash",
                 settings.getModel(), false, value -> {
-            if (!TextUtils.isEmpty(value)) settings.setModel(value.trim());
-            refreshValues();
-            Ui.toast(this, "已保存");
+                    if (!TextUtils.isEmpty(value)) {
+                        settings.setModel(value.trim(), Settings.displayModelName(value.trim()));
+                    }
+                    refreshValues();
+                    Ui.toast(this, "已保存");
+                });
+    }
+
+    private void chooseModel() {
+        List<Widgets.Item> items = new ArrayList<>();
+        items.add(new Widgets.Item("从服务商拉取模型", IconView.GLOBE));
+        items.add(new Widgets.Item("手动输入模型 ID", IconView.EDIT));
+        Widgets.showSheet(this, "对话模型 · " + settings.getModelDisplayName(), items, index -> {
+            if (index == 0) fetchModels();
+            else editModel();
+        });
+    }
+
+    private void fetchModels() {
+        if (!settings.hasApiKey()) {
+            Ui.toast(this, "请先填写当前供应商的 API Key");
+            return;
+        }
+        Ui.toast(this, "正在拉取模型列表…");
+        App.IO.execute(() -> new DeepSeekClient().fetchModels(settings, (models, error) ->
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    if (error != null) {
+                        Widgets.showInfo(this, "拉取模型失败", error, "知道了");
+                        return;
+                    }
+                    if (models.isEmpty()) {
+                        Widgets.showInfo(this, "没有可用模型",
+                                "服务商没有返回可用的对话模型，请检查接口地址或手动输入模型 ID。",
+                                "知道了");
+                        return;
+                    }
+                    showRemoteModels(models);
+                })));
+    }
+
+    private void showRemoteModels(List<ModelOption> models) {
+        List<Widgets.Item> items = new ArrayList<>();
+        for (ModelOption model : models) {
+            boolean selected = model.id.equals(settings.getModel());
+            String displayName = model.name.equals(model.id)
+                    ? Settings.displayModelName(model.id) : model.name;
+            String label = displayName;
+            if (!displayName.equals(model.id)) label += " · " + model.id;
+            if (selected) label += " · 当前";
+            items.add(new Widgets.Item(label, selected ? IconView.CHECK : IconView.SPARK,
+                    selected ? Ui.ACCENT : Ui.TEXT, false));
+        }
+        items.add(new Widgets.Item("重新拉取", IconView.GLOBE));
+        items.add(new Widgets.Item("手动输入模型 ID", IconView.EDIT));
+        String title = models.size() >= DeepSeekClient.MAX_MODELS_TO_SHOW
+                ? "远端模型 · 前 " + DeepSeekClient.MAX_MODELS_TO_SHOW + " 项"
+                : "远端模型 · " + models.size();
+        Widgets.showSheet(this, title, items, index -> {
+            if (index == models.size()) {
+                fetchModels();
+            } else if (index == models.size() + 1) {
+                editModel();
+            } else {
+                ModelOption selected = models.get(index);
+                String displayName = selected.name.equals(selected.id)
+                        ? Settings.displayModelName(selected.id) : selected.name;
+                settings.setModel(selected.id, displayName);
+                refreshValues();
+                Ui.toast(this, "已切换到 " + displayName);
+            }
         });
     }
 
@@ -721,10 +941,10 @@ public class SettingsActivity extends ScaledActivity {
     }
 
     private void clearAll() {
-        Widgets.confirm(this, "清空普通对话？", "普通聊天记录会被删除；隐私空间内的对话会保留。", "清空", () -> {
-            store.deleteAllConversations(false);
+        Widgets.confirm(this, "清空全部对话？", "所有聊天记录都会被删除，且无法恢复。", "清空", () -> {
+            store.deleteAllConversations();
             settings.setLastConversation(0);
-            Ui.toast(this, "普通对话已清空，隐私空间保留");
+            Ui.toast(this, "聊天记录已清空");
         });
     }
 
@@ -734,38 +954,10 @@ public class SettingsActivity extends ScaledActivity {
         startActivity(i);
     }
 
-    private void openPersonalization() {
-        startActivity(new android.content.Intent(this, PersonalizationActivity.class));
-    }
-
-    private void openPrivacySettings() {
-        if (!settings.hasPrivacyPin()) {
-            PinDialog.show(this, settings, true, this::refreshValues);
-            return;
-        }
-        PinDialog.show(this, settings, false, this::showPrivacyManage);
-    }
-
-    private void showPrivacyManage() {
-        List<Widgets.Item> items = new ArrayList<>();
-        items.add(new Widgets.Item("修改四位密码", IconView.EDIT));
-        items.add(new Widgets.Item("清空隐私空间", IconView.TRASH, Ui.ERROR, true));
-        Widgets.showSheet(this, "隐私空间", items, index -> {
-            if (index == 0) {
-                PinDialog.show(this, settings, true, () -> {
-                    refreshValues();
-                    Ui.toast(this, "隐私密码已更新");
-                });
-            } else {
-                Widgets.confirm(this, "清空隐私空间？", "所有隐私对话和隐私密码都会被删除，普通对话保留。", "清空", () -> {
-                    store.deleteAllConversations(true);
-                    settings.clearPrivacyPin();
-                    settings.setPrivacyLastConversation(0);
-                    refreshValues();
-                    Ui.toast(this, "隐私空间已清空");
-                });
-            }
-        });
+    private void openScaleSettings() {
+        android.content.Intent intent = new android.content.Intent(this, ScaleActivity.class);
+        intent.putExtra("adjust_only", true);
+        startActivity(intent);
     }
 
     private void about() {
@@ -781,7 +973,7 @@ public class SettingsActivity extends ScaledActivity {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Ui.round(0xFF17171D, 22, this));
+        panel.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
         panel.setPadding(Ui.dp(this, 17), Ui.dp(this, 16), Ui.dp(this, 17), Ui.dp(this, 14));
 
         TextView title = Ui.mediumText(this, "用手机配置", 18, Ui.TEXT);
@@ -807,7 +999,7 @@ public class SettingsActivity extends ScaledActivity {
         TextView urlBox = Ui.text(this, error != null ? error : url, 11, error != null ? Ui.ERROR : Ui.BLUE_LIGHT);
         urlBox.setTextIsSelectable(true);
         urlBox.setPadding(Ui.dp(this, 11), Ui.dp(this, 11), Ui.dp(this, 11), Ui.dp(this, 11));
-        urlBox.setBackground(Ui.roundStroke(0xFF0E0E12, 12, Ui.BORDER, 1, this));
+        urlBox.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
         LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ulp.topMargin = Ui.dp(this, 12);
@@ -823,7 +1015,7 @@ public class SettingsActivity extends ScaledActivity {
         buttons.setPadding(0, Ui.dp(this, 14), 0, 0);
         TextView copy = Ui.mediumText(this, "复制链接", 13, Ui.BLUE_LIGHT);
         copy.setGravity(Gravity.CENTER);
-        copy.setBackground(Ui.ripple(0x334D6BFE, 11, this));
+        copy.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
         copy.setClickable(true);
         final String copyUrl = url;
         copy.setOnClickListener(v -> {
@@ -832,7 +1024,7 @@ public class SettingsActivity extends ScaledActivity {
         buttons.addView(copy, new LinearLayout.LayoutParams(Ui.dp(this, 92), Ui.dp(this, 38)));
         TextView close = Ui.mediumText(this, "关闭", 13, Ui.MUTED);
         close.setGravity(Gravity.CENTER);
-        close.setBackground(Ui.ripple(0x22FFFFFF, 11, this));
+        close.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
         close.setClickable(true);
         close.setOnClickListener(v -> d.dismiss());
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.dp(this, 76), Ui.dp(this, 38));

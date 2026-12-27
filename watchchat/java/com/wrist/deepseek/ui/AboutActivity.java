@@ -61,7 +61,7 @@ public class AboutActivity extends ScaledActivity {
         root.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 45)));
         IconView back = new IconView(this, IconView.BACK, Ui.TEXT, 34);
-        back.setBackground(Ui.ripple(0x1FFFFFFF, 17, this));
+        back.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
         back.setOnClickListener(v -> finish());
         bar.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
         TextView title = Ui.mediumText(this, "关于", 16, Ui.TEXT);
@@ -88,7 +88,7 @@ public class AboutActivity extends ScaledActivity {
         hero.setGravity(Gravity.CENTER_VERTICAL);
 
         FrameLayout avatarFrame = new FrameLayout(this);
-        avatarFrame.setBackground(Ui.roundStroke(0xFF17171D, 30, 0xFF343440, 1.5f, this));
+        avatarFrame.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1.5f, this));
         avatarFrame.setPadding(Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 2));
         ImageView avatar = new ImageView(this);
         avatar.setImageResource(R.drawable.about_avatar);
@@ -195,8 +195,8 @@ public class AboutActivity extends ScaledActivity {
     private void addVersion(String version, boolean current, String... lines) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.roundStroke(0xFF141419, 15,
-                current ? 0xFF4058D8 : Ui.BORDER, current ? 1.4f : 1, this));
+        card.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS,
+                current ? Ui.TEXT : Ui.BORDER, current ? 1.4f : 1, this));
         card.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 11));
 
         LinearLayout header = new LinearLayout(this);
@@ -209,7 +209,8 @@ public class AboutActivity extends ScaledActivity {
             TextView pill = Ui.mediumText(this, "当前", 9, Color.WHITE);
             pill.setGravity(Gravity.CENTER);
             pill.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
-            pill.setBackground(Ui.round(Ui.ACCENT, 7, this));
+            pill.setTextColor(Ui.TEXT);
+            pill.setBackground(Ui.roundStroke(Color.BLACK, 7, Ui.BORDER, 1, this));
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 17));
             plp.leftMargin = Ui.dp(this, 7);
@@ -222,7 +223,7 @@ public class AboutActivity extends ScaledActivity {
             if (b.length() > 0) b.append('\n');
             b.append("· ").append(line);
         }
-        TextView body = Ui.text(this, b.toString(), 11.5f, 0xFFB9BBC8);
+        TextView body = Ui.text(this, b.toString(), 11.5f, Ui.MUTED);
         body.setLineSpacing(Ui.dp(this, 3), 1);
         body.setPadding(0, Ui.dp(this, 6), 0, 0);
         card.addView(body);

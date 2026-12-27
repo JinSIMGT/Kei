@@ -7,5 +7,4 @@ public class Conversation {
     public long updatedAt;
     public int messageCount;
     public String preview;
-    public boolean isPrivate;
 }

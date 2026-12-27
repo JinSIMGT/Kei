@@ -19,24 +19,30 @@ public class SearchClient {
     }
 
     public void search(Settings settings, String question, int count, Callback callback) {
+        search(settings, question, question, count, callback);
+    }
+
+    public void search(Settings settings, String query, String originalQuestion,
+                       int count, Callback callback) {
         String key = settings.getApiKey();
         if (TextUtils.isEmpty(key)) {
             callback.onError("还没有配置 DeepSeek API Key");
             return;
         }
-        String query = question == null ? "" : question.trim();
-        if (query.isEmpty()) {
+        String optimizedQuery = query == null ? "" : query.trim();
+        String original = originalQuestion == null ? "" : originalQuestion.trim();
+        if (optimizedQuery.isEmpty()) {
             callback.onError("搜索内容为空");
             return;
         }
-        if (query.length() > 128) query = query.substring(0, 128);
+        if (optimizedQuery.length() > 128) optimizedQuery = optimizedQuery.substring(0, 128);
         HttpURLConnection c = null;
         try {
             JSONObject body = new JSONObject();
-            body.put("query", query);
+            body.put("query", optimizedQuery);
             body.put("count", Math.max(1, Math.min(10, count)));
             body.put("need_content", false);
-            body.put("ori_question", query);
+            body.put("ori_question", original.isEmpty() ? optimizedQuery : original);
 
             c = Http.open(settings.getSearchEndpoint(), 15000, 30000);
             c.setRequestMethod("POST");

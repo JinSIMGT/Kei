@@ -17,14 +17,12 @@ import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.wrist.deepseek.util.Ui;
 
-import java.util.ArrayList;
 import java.util.List;
 
 public final class Widgets {
@@ -67,13 +65,16 @@ public final class Widgets {
         LinearLayout panel = new LinearLayout(a);
         panel.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF17171D);
-        bg.setCornerRadii(new float[]{Ui.dp(a, 20), Ui.dp(a, 20), Ui.dp(a, 20), Ui.dp(a, 20), 0, 0, 0, 0});
+        bg.setColor(Color.BLACK);
+        bg.setStroke(Math.max(1, Ui.dp(a, 1)), Ui.BORDER);
+        float sheetRadius = Ui.dp(a, Ui.CONTROL_RADIUS);
+        bg.setCornerRadii(new float[]{sheetRadius, sheetRadius, sheetRadius, sheetRadius,
+                sheetRadius, sheetRadius, sheetRadius, sheetRadius});
         panel.setBackground(bg);
         panel.setPadding(Ui.dp(a, 8), Ui.dp(a, 8), Ui.dp(a, 8), Ui.dp(a, 12));
 
         View handle = new View(a);
-        GradientDrawable hb = Ui.round(0xFF3C3C48, 2, a);
+        GradientDrawable hb = Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.MUTED, 1, a);
         handle.setBackground(hb);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(Ui.dp(a, 30), Ui.dp(a, 4));
         hlp.gravity = Gravity.CENTER_HORIZONTAL;
@@ -101,7 +102,7 @@ public final class Widgets {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(Ui.dp(a, 12), 0, Ui.dp(a, 12), 0);
-            row.setBackground(Ui.ripple(0x22FFFFFF, 12, a));
+            row.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, a));
             row.setClickable(true);
             IconView icon = new IconView(a, item.icon, item.danger ? Ui.ERROR : Ui.MUTED, 21);
             row.addView(icon);
@@ -170,125 +171,13 @@ public final class Widgets {
         }
     }
 
-    /**
-     * Left-anchored drawer for the hamburger menu. The rest of the app uses
-     * bottom sheets; this one grows out of the left edge with a staggered
-     * list reveal, so the motion matches where the button lives.
-     */
-    public static void showSideMenu(Activity a, String header, List<Item> items, OnItem callback) {
-        Dialog d = new Dialog(a);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        d.setCanceledOnTouchOutside(false);
-
-        FrameLayout root = new FrameLayout(a);
-        View scrim = new View(a);
-        scrim.setBackgroundColor(0x77000000);
-        scrim.setAlpha(0f);
-        root.addView(scrim, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        LinearLayout panel = new LinearLayout(a);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF14141A);
-        bg.setCornerRadius(Ui.dp(a, 20));
-        bg.setStroke(Math.max(1, Ui.dp(a, 1)), 0xFF2C2C36);
-        panel.setBackground(bg);
-        panel.setPadding(Ui.dp(a, 9), Ui.dp(a, 12), Ui.dp(a, 9), Ui.dp(a, 8));
-        panel.setClickable(true);
-        panel.setElevation(Ui.dp(a, 10));
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
-                Ui.dp(a, 232), ViewGroup.LayoutParams.WRAP_CONTENT);
-        plp.gravity = Gravity.START | Gravity.TOP;
-        plp.leftMargin = Ui.dp(a, 8);
-        plp.topMargin = Ui.dp(a, 8);
-        root.addView(panel, plp);
-
-        TextView head = Ui.mediumText(a, header, 11, Ui.MUTED);
-        head.setPadding(Ui.dp(a, 10), 0, 0, Ui.dp(a, 8));
-        panel.addView(head);
-
-        List<View> rows = new ArrayList<>();
-        for (int i = 0; i < items.size(); i++) {
-            final int index = i;
-            Item item = items.get(i);
-            LinearLayout row = new LinearLayout(a);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(Ui.dp(a, 11), 0, Ui.dp(a, 11), 0);
-            row.setBackground(Ui.ripple(0x22FFFFFF, 12, a));
-            row.setClickable(true);
-            IconView icon = new IconView(a, item.icon, item.danger ? Ui.ERROR : Ui.MUTED, 21);
-            row.addView(icon);
-            TextView label = Ui.text(a, item.label, 15, item.danger ? Ui.ERROR : item.color);
-            label.setPadding(Ui.dp(a, 13), 0, 0, 0);
-            row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            row.setOnClickListener(v -> closeSideMenu(d, root, panel, callback, index));
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, 45));
-            rlp.setMargins(0, Ui.dp(a, 1), 0, Ui.dp(a, 1));
-            panel.addView(row, rlp);
-            rows.add(row);
-        }
-
-        TextView foot = Ui.text(a, "Kei", 9.5f, Ui.DIM);
-        foot.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        flp.topMargin = Ui.dp(a, 6);
-        panel.addView(foot, flp);
-
-        scrim.setOnClickListener(v -> closeSideMenu(d, root, panel, callback, -1));
-        d.setContentView(root);
-        Window w = d.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-            w.setGravity(Gravity.START | Gravity.TOP);
-        }
-
-        panel.setTranslationX(-Ui.dp(a, 250));
-        d.show();
-        if (w != null) w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        scrim.animate().alpha(1f).setDuration(220).start();
-        panel.animate().translationX(0f).alpha(1f).setDuration(280)
-                .setInterpolator(new DecelerateInterpolator(2f)).start();
-        for (int i = 0; i < rows.size(); i++) {
-            View row = rows.get(i);
-            row.setAlpha(0f);
-            row.setTranslationX(-Ui.dp(a, 12));
-            row.animate().alpha(1f).translationX(0f)
-                    .setStartDelay(55 + i * 32L)
-                    .setDuration(190)
-                    .setInterpolator(new DecelerateInterpolator(1.4f))
-                    .start();
-        }
-    }
-
-    private static void closeSideMenu(Dialog d, View root, View panel, OnItem callback, int index) {
-        if (root.getTag() != null) return;
-        root.setTag(Boolean.TRUE);
-        root.setClickable(false);
-        root.animate().alpha(0f).setDuration(170).start();
-        panel.animate().translationX(-Ui.dp(panel.getContext(), 250)).alpha(0.9f)
-                .setDuration(180)
-                .setInterpolator(new DecelerateInterpolator(1.5f))
-                .withEndAction(() -> {
-                    try {
-                        d.dismiss();
-                    } catch (Throwable ignored) {
-                    }
-                    if (index >= 0) callback.onItem(index);
-                }).start();
-    }
-
     public static void confirm(Activity a, String title, String message,
                                String positive, OnConfirm callback) {
         Dialog d = new Dialog(a);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout panel = new LinearLayout(a);
         panel.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable bg = Ui.round(0xFF17171D, 22, a);
+        GradientDrawable bg = Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, a);
         panel.setBackground(bg);
         panel.setPadding(Ui.dp(a, 18), Ui.dp(a, 18), Ui.dp(a, 18), Ui.dp(a, 14));
 
@@ -307,14 +196,14 @@ public final class Widgets {
 
         TextView cancel = Ui.mediumText(a, "取消", 14, Ui.MUTED);
         cancel.setGravity(Gravity.CENTER);
-        cancel.setBackground(Ui.ripple(0x22FFFFFF, 12, a));
+        cancel.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, a));
         cancel.setClickable(true);
         cancel.setOnClickListener(v -> d.dismiss());
         buttons.addView(cancel, new LinearLayout.LayoutParams(Ui.dp(a, 68), Ui.dp(a, 38)));
 
         TextView ok = Ui.mediumText(a, positive, 14, Ui.ERROR);
         ok.setGravity(Gravity.CENTER);
-        ok.setBackground(Ui.ripple(0x22FF7373, 12, a));
+        ok.setBackground(Ui.ripple(0x22FF7373, Ui.CONTROL_RADIUS, a));
         ok.setClickable(true);
         ok.setOnClickListener(v -> {
             d.dismiss();
@@ -335,7 +224,7 @@ public final class Widgets {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout panel = new LinearLayout(a);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Ui.round(0xFF17171D, 22, a));
+        panel.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, a));
         panel.setPadding(Ui.dp(a, 16), Ui.dp(a, 16), Ui.dp(a, 16), Ui.dp(a, 12));
 
         TextView t = Ui.mediumText(a, title, 16, Ui.TEXT);
@@ -350,7 +239,7 @@ public final class Widgets {
         input.setSingleLine(false);
         input.setMaxLines(4);
         input.setPadding(Ui.dp(a, 11), Ui.dp(a, 9), Ui.dp(a, 11), Ui.dp(a, 9));
-        input.setBackground(Ui.roundStroke(0xFF101014, 12, Ui.BORDER, 1, a));
+        input.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, a));
         input.setInputType(InputType.TYPE_CLASS_TEXT
                 | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_FLAG_MULTI_LINE));
         if (secret) input.setSingleLine(true);
@@ -371,7 +260,7 @@ public final class Widgets {
 
         TextView ok = Ui.mediumText(a, "保存", 14, Ui.BLUE_LIGHT);
         ok.setGravity(Gravity.CENTER);
-        ok.setBackground(Ui.ripple(0x334D6BFE, 10, a));
+        ok.setBackground(Ui.ripple(0x22FFFFFF, 10, a));
         ok.setClickable(true);
         ok.setOnClickListener(v -> {
             String value = input.getText().toString();
@@ -397,7 +286,7 @@ public final class Widgets {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout panel = new LinearLayout(a);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Ui.round(0xFF17171D, 22, a));
+        panel.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, a));
         panel.setPadding(Ui.dp(a, 18), Ui.dp(a, 18), Ui.dp(a, 18), Ui.dp(a, 14));
         panel.addView(Ui.mediumText(a, title, 17, Ui.TEXT));
         ScrollView scroll = new ScrollView(a);
@@ -411,7 +300,7 @@ public final class Widgets {
         panel.addView(scroll, slp);
         TextView ok = Ui.mediumText(a, positive, 14, Ui.BLUE_LIGHT);
         ok.setGravity(Gravity.CENTER);
-        ok.setBackground(Ui.ripple(0x334D6BFE, 10, a));
+        ok.setBackground(Ui.ripple(0x22FFFFFF, 10, a));
         ok.setClickable(true);
         ok.setOnClickListener(v -> d.dismiss());
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(

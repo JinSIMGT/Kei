@@ -65,7 +65,7 @@ public class ScaleActivity extends Activity {
         root.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 45)));
         IconView back = new IconView(this, IconView.BACK, Ui.TEXT, 34);
-        back.setBackground(Ui.ripple(0x1FFFFFFF, 17, this));
+        back.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
         back.setOnClickListener(v -> complete());
         bar.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
         TextView title = Ui.mediumText(this, adjustOnly ? "界面缩放" : "界面适配", 16, Ui.TEXT);
@@ -115,8 +115,8 @@ public class ScaleActivity extends Activity {
         minus.setGravity(Gravity.CENTER);
         minus.setBackground(new RippleDrawable(
                 ColorStateList.valueOf(0x33FFFFFF),
-                Ui.roundStroke(0xFF101822, 21, 0xFF2A364A, 1, this),
-                Ui.round(Color.WHITE, 21, this)));
+                Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this),
+                Ui.round(Color.WHITE, Ui.CONTROL_RADIUS, this)));
         minus.setClickable(true);
         minus.setOnClickListener(v -> adjust(-0.05f));
         controls.addView(minus, new LinearLayout.LayoutParams(0, Ui.dp(this, 42), 1));
@@ -129,8 +129,8 @@ public class ScaleActivity extends Activity {
         plus.setGravity(Gravity.CENTER);
         plus.setBackground(new RippleDrawable(
                 ColorStateList.valueOf(0x33FFFFFF),
-                Ui.roundStroke(0xFF101822, 21, 0xFF2A364A, 1, this),
-                Ui.round(Color.WHITE, 21, this)));
+                Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this),
+                Ui.round(Color.WHITE, Ui.CONTROL_RADIUS, this)));
         plus.setClickable(true);
         plus.setOnClickListener(v -> adjust(0.05f));
         controls.addView(plus, new LinearLayout.LayoutParams(0, Ui.dp(this, 42), 1));
@@ -140,7 +140,8 @@ public class ScaleActivity extends Activity {
         done.setGravity(Gravity.CENTER);
         done.setBackground(new RippleDrawable(
                 ColorStateList.valueOf(0x33FFFFFF),
-                Ui.round(Ui.ACCENT, 20, this), Ui.round(Color.WHITE, 20, this)));
+                Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this),
+                Ui.round(Color.WHITE, Ui.CONTROL_RADIUS, this)));
         done.setClickable(true);
         done.setOnClickListener(v -> complete());
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
@@ -181,7 +182,7 @@ public class ScaleActivity extends Activity {
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.roundStroke(0xFF0A1018, 18, 0xFF2A3A55, 1, this));
+        card.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
         card.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 11));
         card.setScaleX(settings.getUiScale());
         card.setScaleY(settings.getUiScale());
@@ -208,7 +209,7 @@ public class ScaleActivity extends Activity {
 
         TextView bubble = Ui.text(this, "你好，我是 Kei", 12, Ui.TEXT);
         bubble.setGravity(Gravity.CENTER);
-        bubble.setBackground(Ui.round(0xFF2448C9, 14, this));
+        bubble.setBackground(Ui.bubble(Color.BLACK, this, true));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         blp.gravity = Gravity.END;
@@ -220,20 +221,20 @@ public class ScaleActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 7), Ui.dp(this, 5), Ui.dp(this, 5), Ui.dp(this, 5));
-        bar.setBackground(Ui.roundStroke(0xFF0B1424, 20, 0xFF2B3D59, 1, this));
+        bar.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
         LinearLayout.LayoutParams blp2 = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         blp2.topMargin = Ui.dp(this, 12);
         card.addView(bar, blp2);
-        IconView globe = new IconView(this, IconView.GLOBE, 0xFFE6ECF7, 15);
+        IconView globe = new IconView(this, IconView.GLOBE, Ui.TEXT, 15);
         bar.addView(globe, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
-        TextView hint = Ui.text(this, "给 Kei 发消息", 11, 0xFF7F8BA0);
+        TextView hint = Ui.text(this, "给 Kei 发消息", 11, Ui.DIM);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         hlp.leftMargin = Ui.dp(this, 7);
         bar.addView(hint, hlp);
-        IconView mic = new IconView(this, IconView.MIC, 0xFFDDEBFF, 16);
-        mic.setBackground(Ui.round(0xFF14243D, 16, this));
+        IconView mic = new IconView(this, IconView.MIC, Ui.TEXT, 16);
+        mic.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
         bar.addView(mic, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
 
         return stage;

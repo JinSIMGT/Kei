@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.content.res.ColorStateList;
@@ -18,7 +19,10 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
+import android.view.ActionMode;
 import android.view.KeyEvent;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -31,6 +35,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -43,6 +48,7 @@ import com.wrist.deepseek.core.ChatStore;
 import com.wrist.deepseek.core.Conversation;
 import com.wrist.deepseek.core.DeviceContextProvider;
 import com.wrist.deepseek.core.DeepSeekClient;
+import com.wrist.deepseek.core.DeepSeekClient.ModelOption;
 import com.wrist.deepseek.core.Message;
 import com.wrist.deepseek.core.Prompts;
 import com.wrist.deepseek.core.SearchClient;
@@ -65,6 +71,11 @@ public class MainActivity extends ScaledActivity {
     private static final int REQ_AUDIO = 71;
     private static final int REQ_HISTORY = 72;
     private static final int REQ_SETTINGS = 73;
+    private static final int MENU_COPY_ALL = 0x4B0101;
+    private static final int MENU_READ_MESSAGE = 0x4B0102;
+    private static final int MENU_RETRY_MESSAGE = 0x4B0103;
+    private static final int MENU_EDIT_MESSAGE = 0x4B0104;
+    private static final int MENU_DELETE_MESSAGE = 0x4B0105;
 
     private App app;
     private Settings settings;
@@ -79,19 +90,22 @@ public class MainActivity extends ScaledActivity {
     private TextView emptySub;
     private TextView emptyCta;
     private TextView emptyHint;
-    private LinearLayout suggestions;
     private View titleDot;
     private TextView titleView;
+    private TextView modeButton;
+    private PopupWindow modelPopup;
+    private LinearLayout modelPopupItems;
+    private ScrollView modelPopupListScroll;
+    private PopupWindow modePopup;
+    private TextView thinkButton;
     private LinearLayout topLeftBox;
     private TextView clockView;
     private TextView holdHintView;
     private IconView scrollDown;
-    private boolean privateMode;
     private boolean newChatAnimating;
 
     private EditText input;
     private IconView actionButton;
-    private IconView searchButton;
     private VoiceOverlay voice;
     private HoldVoiceOverlay holdVoice;
     private boolean holdUiMode;
@@ -249,7 +263,7 @@ public class MainActivity extends ScaledActivity {
         });
 
         contentView.addView(buildTopBar(), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 74)));
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 30)));
 
         FrameLayout chatArea = new FrameLayout(this);
         LinearLayout.LayoutParams chatLp = new LinearLayout.LayoutParams(
@@ -274,7 +288,8 @@ public class MainActivity extends ScaledActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         scrollDown = new IconView(this, IconView.ARROW_DOWN, Ui.MUTED, 31);
-        scrollDown.setBackground(circleRipple(0xFF1D1D25, 16));
+        scrollDown.setBackground(circleRipple(0x22FFFFFF, 16));
+        scrollDown.setContentDescription("滚动到最新消息");
         scrollDown.setVisibility(View.GONE);
         scrollDown.setOnClickListener(v -> {
             autoScroll = true;
@@ -309,7 +324,7 @@ public class MainActivity extends ScaledActivity {
         holdHintView.setGravity(Gravity.CENTER);
         holdHintView.setPadding(Ui.dp(this, 12), Ui.dp(this, 7),
                 Ui.dp(this, 12), Ui.dp(this, 7));
-        holdHintView.setBackground(Ui.roundStroke(0xF214141A, 12, 0xFF30303B, 1, this));
+        holdHintView.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
         holdHintView.setElevation(Ui.dp(this, 6));
         holdHintView.setVisibility(View.GONE);
         FrameLayout.LayoutParams hintLp = new FrameLayout.LayoutParams(
@@ -378,61 +393,56 @@ public class MainActivity extends ScaledActivity {
     }
 
     private View buildTopBar() {
-        FrameLayout bar = new FrameLayout(this);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(Ui.SURFACE);
+        bar.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 2), 0);
 
-        LinearLayout leftBox = new LinearLayout(this);
-        leftBox.setOrientation(LinearLayout.VERTICAL);
-        leftBox.setGravity(Gravity.CENTER_HORIZONTAL);
-        leftBox.setPadding(0, Ui.dp(this, 4), 0, 0);
-        topLeftBox = leftBox;
-        clockView = Ui.mediumText(this, clockText(), 21, Ui.TEXT);
-        clockView.setGravity(Gravity.CENTER);
-        clockView.setLetterSpacing(0.02f);
-        leftBox.addView(clockView);
+        titleView = Ui.mediumText(this, "Kei", 13, Ui.TEXT);
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titleView.setPadding(Ui.dp(this, 4), 0, 0, 0);
+        titleView.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
+        titleView.setClickable(true);
+        titleView.setContentDescription("选择对话模型");
+        titleView.setOnClickListener(v -> toggleModelPicker());
+        bar.addView(titleView, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
-        IconView menu = new IconView(this, IconView.MENU, Ui.TEXT, 30);
-        menu.setBackground(circleRipple(0x1FFFFFFF, 15));
-        menu.setContentDescription("菜单");
-        menu.setOnClickListener(v -> openMenu());
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
-                Ui.dp(this, 32), Ui.dp(this, 32));
-        mlp.topMargin = Ui.dp(this, 1);
-        leftBox.addView(menu, mlp);
-        FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(
-                Ui.dp(this, 64), Ui.dp(this, 66));
-        llp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
-        llp.leftMargin = Ui.dp(this, 18);
-        bar.addView(leftBox, llp);
-        applyClockVisibility();
+        modeButton = Ui.mediumText(this, "模式", 10, Ui.TEXT);
+        modeButton.setGravity(Gravity.CENTER);
+        modeButton.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
+        modeButton.setClickable(true);
+        modeButton.setContentDescription("回答模式与联网搜索");
+        modeButton.setOnClickListener(v -> toggleModePicker());
+        bar.addView(modeButton, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 22)));
 
-        LinearLayout center = new LinearLayout(this);
-        center.setOrientation(LinearLayout.HORIZONTAL);
-        center.setGravity(Gravity.CENTER);
-        center.setClickable(true);
-        center.setBackground(circleRipple(0x14FFFFFF, 14));
-        titleView = Ui.mediumText(this, "Kei", 19f, Ui.TEXT);
-        center.addView(titleView);
-        titleDot = new View(this);
-        GradientDrawable dotBg = Ui.round(Ui.ACCENT, 3, this);
-        titleDot.setBackground(dotBg);
-        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(Ui.dp(this, 7), Ui.dp(this, 7));
-        dotLp.leftMargin = Ui.dp(this, 6);
-        center.addView(titleDot, dotLp);
-        center.setOnClickListener(v -> showModelSheet());
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 38));
-        clp.gravity = Gravity.CENTER;
-        bar.addView(center, clp);
+        TextView create = topButton("新建");
+        create.setOnClickListener(v -> newChat());
+        bar.addView(create, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 26)));
 
-        IconView plus = new IconView(this, IconView.PLUS, Ui.TEXT, 34);
-        plus.setBackground(circleRipple(0x1FFFFFFF, 17));
-        plus.setContentDescription("新对话");
-        plus.setOnClickListener(v -> newChat());
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36));
-        plp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
-        plp.rightMargin = Ui.dp(this, 6);
-        bar.addView(plus, plp);
+        TextView history = topButton("历史");
+        history.setContentDescription("对话历史");
+        history.setOnClickListener(v -> openHistory());
+        bar.addView(history, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 26)));
+
+        TextView settings = topButton("设置");
+        settings.setContentDescription("设置");
+        settings.setOnClickListener(v -> openSettings(null));
+        bar.addView(settings, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 26)));
+
         return bar;
+    }
+
+    private TextView topButton(String text) {
+        TextView button = Ui.text(this, text, 11, Ui.TEXT);
+        button.setGravity(Gravity.CENTER);
+        button.setIncludeFontPadding(false);
+        button.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
+        button.setClickable(true);
+        button.setContentDescription(text);
+        return button;
     }
 
     private LinearLayout buildEmptyView() {
@@ -455,21 +465,13 @@ public class MainActivity extends ScaledActivity {
         slp.topMargin = Ui.dp(this, 6);
         box.addView(emptySub, slp);
 
-        suggestions = new LinearLayout(this);
-        suggestions.setOrientation(LinearLayout.HORIZONTAL);
-        suggestions.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams sugLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sugLp.topMargin = Ui.dp(this, 20);
-        box.addView(suggestions, sugLp);
-
-        addSuggestion("解释量子纠缠", "用一句话解释量子纠缠");
-        addSuggestion("写一段周报", "帮我写一段本周工作周报");
-
-        emptyCta = Ui.mediumText(this, "配置 API Key", 14, Color.WHITE);
+        emptyCta = Ui.mediumText(this, "配置 API Key", 14, Ui.TEXT);
         emptyCta.setGravity(Gravity.CENTER);
-        emptyCta.setBackground(circleRippleColor(Ui.ACCENT, 20));
+        emptyCta.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF),
+                Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this),
+                Ui.round(Color.WHITE, Ui.CONTROL_RADIUS, this)));
         emptyCta.setClickable(true);
+        emptyCta.setContentDescription("打开设置配置 API Key");
         emptyCta.setOnClickListener(v -> openSettings("deepseek"));
         LinearLayout.LayoutParams ctaLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 42));
@@ -486,85 +488,37 @@ public class MainActivity extends ScaledActivity {
         return box;
     }
 
-    private void addSuggestion(String label, String prompt) {
-        TextView chip = Ui.mediumText(this, label, 11.5f, Ui.TEXT);
-        chip.setGravity(Gravity.CENTER);
-        chip.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF),
-                Ui.roundStroke(0xFF17171D, 16, Ui.BORDER, 1, this),
-                Ui.round(Color.WHITE, 16, this)));
-        chip.setClickable(true);
-        chip.setOnClickListener(v -> sendMessage(prompt));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 42), 1);
-        lp.rightMargin = Ui.dp(this, 5);
-        if (suggestions.getChildCount() > 0) lp.leftMargin = Ui.dp(this, 5);
-        suggestions.addView(chip, lp);
-    }
-
     private View buildComposer() {
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.HORIZONTAL);
         outer.setGravity(Gravity.CENTER_VERTICAL);
-        outer.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 6));
+        outer.setBackgroundColor(Ui.SURFACE);
+        outer.setPadding(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3));
 
-        FrameLayout pill = new FrameLayout(this);
-        GradientDrawable shell = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF05080D, 0xFF0B1830});
-        shell.setCornerRadius(Ui.dp(this, 31));
-        shell.setStroke(Math.max(1, Ui.dp(this, 1)), 0xFF2B3D59);
-        pill.setBackground(shell);
-        pill.setElevation(Ui.dp(this, 8));
-
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 6), Ui.dp(this, 7), Ui.dp(this, 5), Ui.dp(this, 7));
-
-        View rim = new View(this);
-        GradientDrawable rimBg = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0x003B76FF, 0xAA3B76FF, 0x003B76FF});
-        rim.setBackground(rimBg);
-        FrameLayout.LayoutParams rimp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 1.5f));
-        rimp.gravity = Gravity.BOTTOM;
-        rimp.leftMargin = Ui.dp(this, 26);
-        rimp.rightMargin = Ui.dp(this, 26);
-        rimp.bottomMargin = Ui.dp(this, 2);
-        pill.addView(rim, rimp);
-
-        pill.addView(row, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        searchButton = new IconView(this, IconView.GLOBE, 0xFFD3D9E6, 19);
-        searchButton.setBackground(circleRipple(0x1FFFFFFF, 20));
-        searchButton.setOnClickListener(v -> toggleSearch());
-        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(
-                Ui.dp(this, 38), Ui.dp(this, 38));
-        searchLp.leftMargin = Ui.dp(this, 1);
-        row.addView(searchButton, searchLp);
-
-        View divider = new View(this);
-        divider.setBackgroundColor(0xFF2A364A);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                Math.max(1, Ui.dp(this, 1)), Ui.dp(this, 26));
-        dlp.leftMargin = Ui.dp(this, 9);
-        dlp.rightMargin = Ui.dp(this, 2);
-        row.addView(divider, dlp);
+        thinkButton = bottomButton(settings.isThinking() ? "深" : "快");
+        thinkButton.setOnClickListener(v -> {
+            settings.setThinking(!settings.isThinking());
+            updateComposer();
+            Ui.toast(this, settings.isThinking() ? "已开启深度思考" : "已切换快速对话");
+        });
+        LinearLayout.LayoutParams thinkLp = new LinearLayout.LayoutParams(
+                Ui.dp(this, 32), Ui.dp(this, 34));
+        outer.addView(thinkButton, thinkLp);
 
         input = new EditText(this);
         input.setHint("给 Kei 发消息");
-        input.setHintTextColor(0xFF7F8BA0);
-        input.setTextColor(0xFFE8EBF3);
-        input.setTextSize(14.5f);
+        input.setContentDescription("消息输入框，轻触输入文字，按住开始语音输入");
+        input.setHintTextColor(Ui.DIM);
+        input.setTextColor(Ui.TEXT);
+        input.setTextSize(13f);
         input.setTypeface(Ui.regular());
         input.setBackground(null);
-        input.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 4), 0);
+        input.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
         input.setMaxLines(3);
         input.setSingleLine(false);
         input.setFocusable(true);
         input.setFocusableInTouchMode(true);
-        input.setMinHeight(Ui.dp(this, 40));
+        input.setMinHeight(Ui.dp(this, 34));
         input.setGravity(Gravity.CENTER_VERTICAL);
         input.setImeOptions(EditorInfo.IME_ACTION_SEND);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
@@ -657,13 +611,14 @@ public class MainActivity extends ScaledActivity {
             input.requestFocus();
             showKeyboard();
         });
-        row.setOnClickListener(v -> {
-            input.requestFocus();
-            showKeyboard();
-        });
-        row.addView(input, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        input.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
+                0, Ui.dp(this, 34), 1);
+        inputLp.leftMargin = Ui.dp(this, 3);
+        inputLp.rightMargin = Ui.dp(this, 3);
+        outer.addView(input, inputLp);
 
-        actionButton = new IconView(this, IconView.MIC, 0xFFDDEBFF, 21);
+        actionButton = new IconView(this, IconView.SEND, Ui.TEXT, 20);
         actionButton.setOnClickListener(v -> {
             if (streaming) {
                 stopStreaming();
@@ -674,66 +629,63 @@ public class MainActivity extends ScaledActivity {
             }
         });
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
-                Ui.dp(this, 38), Ui.dp(this, 38));
-        alp.rightMargin = Ui.dp(this, 4);
-        row.addView(actionButton, alp);
-
-        outer.addView(pill, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                Ui.dp(this, 36), Ui.dp(this, 34));
+        actionButton.setBackground(Ui.round(Ui.ACCENT, Ui.CONTROL_RADIUS, this));
+        actionButton.setColor(Color.BLACK);
+        outer.addView(actionButton, alp);
         return outer;
     }
 
+    private TextView bottomButton(String text) {
+        TextView button = Ui.mediumText(this, text, 13, Ui.ACCENT_DARK);
+        button.setGravity(Gravity.CENTER);
+        button.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
+        button.setClickable(true);
+        button.setIncludeFontPadding(false);
+        button.setContentDescription(text);
+        return button;
+    }
+
     private void updateComposer() {
-        if (searchButton != null) {
-            boolean on = settings.isSearchEnabled();
-            searchButton.setColor(on ? 0xFF3F6DB8 : 0xFFE6ECF7);
-            GradientDrawable searchBg = Ui.roundStroke(
-                    on ? 0xFF101D33 : 0xFF0B111C, 20,
-                    on ? 0xFF2B4468 : 0xFF2A364A, 1, this);
-            searchButton.setBackground(new RippleDrawable(
-                    ColorStateList.valueOf(0x33FFFFFF), searchBg,
-                    Ui.round(Color.WHITE, 20, this)));
-            searchButton.setContentDescription(on ? "联网搜索已开启" : "联网搜索已关闭");
+        if (thinkButton != null) {
+            boolean thinking = settings.isThinking();
+            thinkButton.setText(thinking ? "深" : "快");
+            thinkButton.setTextColor(thinking ? Ui.TEXT : Ui.ACCENT_DARK);
+            thinkButton.setContentDescription(thinking ? "深度思考，点击切换快速对话"
+                    : "快速对话，点击切换深度思考");
         }
         if (actionButton == null) return;
         int icon;
-        int top;
-        int bottom;
         if (streaming) {
             icon = IconView.STOP;
-            top = 0xFF4B7DFF;
-            bottom = 0xFF1D3EA8;
             actionButton.setContentDescription("停止生成");
         } else if (!TextUtils.isEmpty(input.getText().toString().trim())) {
             icon = IconView.SEND;
-            top = 0xFF4A86FF;
-            bottom = 0xFF1E4FD8;
             actionButton.setContentDescription("发送");
         } else {
             icon = IconView.MIC;
-            // Frosted, translucent deep navy instead of the bright blue disc.
-            top = 0xE61A2B48;
-            bottom = 0xD90B1424;
             actionButton.setContentDescription("语音输入");
         }
         actionButton.setIcon(icon);
-        actionButton.setColor(icon == IconView.MIC ? 0xFFDDEBFF : Color.WHITE);
-        GradientDrawable content = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR, new int[]{top, bottom});
-        content.setShape(GradientDrawable.OVAL);
-        actionButton.setBackground(new RippleDrawable(
-                ColorStateList.valueOf(0x33FFFFFF), content, Ui.round(Color.WHITE, 19, this)));
+        actionButton.setColor(Color.BLACK);
+        actionButton.setBackground(Ui.round(Ui.ACCENT, Ui.CONTROL_RADIUS, this));
     }
 
     private void toggleSearch() {
+        if (!Settings.PROVIDER_DEEPSEEK.equals(settings.getProvider())) {
+            if (settings.isSearchEnabled()) settings.setSearchEnabled(false);
+            updateComposer();
+            Ui.toast(this, "联网搜索目前仅支持 DeepSeek");
+            return;
+        }
         boolean next = !settings.isSearchEnabled();
         settings.setSearchEnabled(next);
         updateComposer();
         Ui.haptic(this, 10);
         if (next) {
-            Ui.toast(this, "联网搜索已开启，下一条消息会先搜索网页");
+            Ui.toast(this, "智能搜索已开启，将判断是否需要联网并优化搜索词");
         } else {
-            Ui.toast(this, "联网搜索已关闭");
+            Ui.toast(this, "智能联网搜索已关闭");
         }
     }
 
@@ -772,33 +724,220 @@ public class MainActivity extends ScaledActivity {
 
     private void refreshTop() {
         if (titleView != null) {
-            titleView.setText(privateMode ? "隐私空间" : "Kei");
-            titleView.setTextColor(privateMode ? Ui.BLUE_LIGHT : Ui.TEXT);
+            titleView.setText(settings.getModelDisplayName());
+            titleView.setTextColor(Ui.TEXT);
+            titleView.setContentDescription(
+                    settings.getProviderName() + " · " + settings.getModelDisplayName());
+            titleView.setClickable(true);
         }
         if (titleDot != null) {
             titleDot.setVisibility(settings.isThinking() ? View.VISIBLE : View.GONE);
         }
     }
 
+    private void toggleModelPicker() {
+        if (modelPopup != null && modelPopup.isShowing()) {
+            modelPopup.dismiss();
+            return;
+        }
+        showModelPicker();
+    }
+
+    private void showModelPicker() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+        panel.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
+
+        TextView heading = Ui.mediumText(this, settings.getProviderName() + " · 选择模型", 12, Ui.MUTED);
+        heading.setMaxLines(1);
+        heading.setEllipsize(TextUtils.TruncateAt.END);
+        heading.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
+        panel.addView(heading);
+
+        modelPopupListScroll = new ScrollView(this);
+        modelPopupListScroll.setVerticalScrollBarEnabled(false);
+        modelPopupItems = new LinearLayout(this);
+        modelPopupItems.setOrientation(LinearLayout.VERTICAL);
+        modelPopupListScroll.addView(modelPopupItems);
+        panel.addView(modelPopupListScroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 42)));
+
+        addModelPopupInfo("正在拉取模型列表…");
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        panel.addView(actions, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 32)));
+        addModelPopupAction(actions, "重新获取", IconView.GLOBE, this::loadPopupModels);
+        addModelPopupAction(actions, "手动输入", IconView.EDIT, () -> {
+            dismissModelPopup();
+            Widgets.showInput(this, "手动输入模型 ID", "例如 deepseek-flash",
+                    settings.getModel(), false, value -> {
+                        if (TextUtils.isEmpty(value)) return;
+                        String model = value.trim();
+                        settings.setModel(model, Settings.displayModelName(model));
+                        refreshTop();
+                    });
+        });
+
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int popupWidth = Math.min(Ui.dp(this, 260), screenWidth - Ui.dp(this, 12));
+        PopupWindow popup = new PopupWindow(panel, popupWidth,
+                ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        popup.setOutsideTouchable(true);
+        popup.setTouchable(true);
+        popup.setElevation(Ui.dp(this, 5));
+        popup.setClippingEnabled(true);
+        popup.setOnDismissListener(() -> {
+            if (modelPopup == popup) {
+                modelPopup = null;
+                modelPopupItems = null;
+                modelPopupListScroll = null;
+            }
+        });
+        modelPopup = popup;
+        popup.showAsDropDown(titleView, 0, Ui.dp(this, 2), Gravity.START);
+        loadPopupModels();
+    }
+
+    private void loadPopupModels() {
+        if (modelPopup == null || !modelPopup.isShowing() || modelPopupItems == null) return;
+        modelPopupItems.removeAllViews();
+        setModelPopupListHeightDp(42);
+        modelPopup.update();
+        if (!settings.hasApiKey()) {
+            addModelPopupInfo("请先配置当前供应商的 API Key");
+            return;
+        }
+        addModelPopupInfo("正在拉取模型列表…");
+        App.IO.execute(() -> new DeepSeekClient().fetchModels(settings, (models, error) ->
+                App.MAIN.post(() -> {
+                    if (destroyed) return;
+                    if (modelPopup == null || !modelPopup.isShowing()) {
+                        if (error != null) Ui.toast(this, "拉取模型失败：" + error);
+                        return;
+                    }
+                    modelPopupItems.removeAllViews();
+                    if (error != null) {
+                        addModelPopupInfo("拉取失败：" + error);
+                    } else if (models.isEmpty()) {
+                        addModelPopupInfo("没有可用的对话模型");
+                    } else {
+                        setModelPopupListHeightForModelCount(models.size());
+                        for (ModelOption model : models) addModelPopupModel(model);
+                    }
+                    modelPopup.update();
+                })));
+    }
+
+    private void setModelPopupListHeightForModelCount(int modelCount) {
+        int rowHeightDp = 44;
+        int maxHeightPx = Math.max(Ui.dp(this, rowHeightDp * 2),
+                (int) (getResources().getDisplayMetrics().heightPixels * 0.42f));
+        int contentHeightPx = Ui.dp(this, modelCount * rowHeightDp);
+        setModelPopupListHeightPx(Math.min(contentHeightPx, maxHeightPx));
+    }
+
+    private void setModelPopupListHeightDp(int heightDp) {
+        setModelPopupListHeightPx(Ui.dp(this, heightDp));
+    }
+
+    private void setModelPopupListHeightPx(int heightPx) {
+        if (modelPopupListScroll == null) return;
+        ViewGroup.LayoutParams params = modelPopupListScroll.getLayoutParams();
+        if (params == null) return;
+        params.height = heightPx;
+        modelPopupListScroll.setLayoutParams(params);
+    }
+
+    private void addModelPopupInfo(String text) {
+        if (modelPopupItems == null) return;
+        TextView row = Ui.text(this, text, 11, Ui.DIM);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        row.setMaxLines(2);
+        modelPopupItems.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 42)));
+    }
+
+    private void addModelPopupModel(ModelOption model) {
+        String displayName = model.name.equals(model.id)
+                ? Settings.displayModelName(model.id) : model.name;
+        boolean selected = model.id.equals(settings.getModel());
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 7), 0);
+        row.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
+        row.setClickable(true);
+
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        TextView name = Ui.mediumText(this, displayName, 12, selected ? Ui.ACCENT : Ui.TEXT);
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        labels.addView(name);
+        if (!displayName.equals(model.id)) {
+            TextView id = Ui.text(this, model.id, 9, Ui.DIM);
+            id.setSingleLine(true);
+            id.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+            labels.addView(id);
+        }
+        row.addView(labels, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (selected) {
+            IconView check = new IconView(this, IconView.CHECK, Ui.ACCENT, 16);
+            row.addView(check, new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
+        }
+        row.setOnClickListener(v -> {
+            settings.setModel(model.id, displayName);
+            refreshTop();
+            dismissModelPopup();
+            Ui.toast(this, "已切换到 " + displayName);
+        });
+        modelPopupItems.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44)));
+    }
+
+    private void addModelPopupAction(LinearLayout container, String label, int icon, Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 5), 0, Ui.dp(this, 4), 0);
+        row.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
+        row.setClickable(true);
+        IconView glyph = new IconView(this, icon, Ui.MUTED, 16);
+        row.addView(glyph, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+        TextView text = Ui.text(this, label, 10, Ui.MUTED);
+        text.setSingleLine(true);
+        text.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        textLp.leftMargin = Ui.dp(this, 4);
+        row.addView(text, textLp);
+        row.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        if (container.getChildCount() > 0) rowLp.leftMargin = Ui.dp(this, 4);
+        container.addView(row, rowLp);
+    }
+
+    private void dismissModelPopup() {
+        if (modelPopup != null) modelPopup.dismiss();
+    }
+
     private void refreshWelcome() {
         if (emptyTitle == null) return;
         boolean hasKey = settings.hasApiKey();
         if (hasKey) {
-            if (privateMode) {
-                emptyTitle.setText("隐私空间");
-                emptySub.setText("这里的对话只在隐私空间显示");
-                emptyHint.setText("退出后，普通历史看不到这些内容");
-            } else {
-                emptyTitle.setText("你好，我是 Kei");
-                emptySub.setText("今天想聊点什么？");
-                emptyHint.setText("轻点麦克风 · 悄悄话也能听清");
-            }
-            suggestions.setVisibility(View.VISIBLE);
+            emptyTitle.setText("你好，我是 Kei");
+            emptySub.setText("今天想聊点什么？");
+            emptyHint.setText("轻点麦克风 · 悄悄话也能听清");
             emptyCta.setVisibility(View.GONE);
         } else {
             emptyTitle.setText("连接 AI");
             emptySub.setText("填入 API Key 即可开始，记录只保存在手表");
-            suggestions.setVisibility(View.GONE);
             emptyCta.setVisibility(View.VISIBLE);
             emptyHint.setText("点左上角菜单 → 设置，可用手机配置");
         }
@@ -832,14 +971,13 @@ public class MainActivity extends ScaledActivity {
 
     private void loadConversation(long id, boolean animate) {
         Conversation c = store.getConversation(id);
-        if (c == null || c.isPrivate != privateMode) {
+        if (c == null) {
             startEmptySpace();
             return;
         }
         abortStream();
         conversationId = id;
-        if (privateMode) settings.setPrivacyLastConversation(id);
-        else settings.setLastConversation(id);
+        settings.setLastConversation(id);
         autoScroll = true;
         renderHistory();
         if (animate) scrollToBottom();
@@ -887,69 +1025,14 @@ public class MainActivity extends ScaledActivity {
     }
 
     private void performNewChat() {
-        if (privateMode) settings.setPrivacyLastConversation(0);
-        else settings.setLastConversation(0);
+        settings.setLastConversation(0);
         settings.setDraft("");
         startEmptySpace();
-    }
-
-    private void openMenu() {
-        List<Widgets.Item> items = new ArrayList<>();
-        items.add(new Widgets.Item("新对话", IconView.PLUS));
-        items.add(new Widgets.Item(privateMode ? "隐私对话" : "对话历史", IconView.HISTORY));
-        items.add(new Widgets.Item(privateMode ? "退出隐私空间" : "隐私空间", IconView.LOCK,
-                privateMode ? Ui.ERROR : Ui.BLUE_LIGHT, false));
-        items.add(new Widgets.Item("设置", IconView.SETTINGS));
-        Widgets.OnItem onItem = index -> {
-            if (index == 0) newChat();
-            else if (index == 1) openHistory();
-            else if (index == 2) {
-                if (privateMode) exitPrivacy();
-                else openPrivacy();
-            } else openSettings(null);
-        };
-        if (settings.isSideMenu()) {
-            Widgets.showSideMenu(this, privateMode ? "隐私空间" : "菜单", items, onItem);
-        } else {
-            Widgets.showSheet(this, null, items, onItem);
-        }
-    }
-
-    private void openPrivacy() {
-        if (privateMode) {
-            exitPrivacy();
-            return;
-        }
-        PinDialog.show(this, settings, !settings.hasPrivacyPin(), this::enterPrivacy);
-    }
-
-    private void enterPrivacy() {
-        privateMode = true;
-        settings.setDraft("");
-        refreshTop();
-        long last = settings.getPrivacyLastConversation();
-        if (last > 0 && store.isPrivateConversation(last)) loadConversation(last, true);
-        else startEmptySpace();
-        Ui.toast(this, "已进入隐私空间");
-    }
-
-    private void exitPrivacy() {
-        privateMode = false;
-        settings.setDraft("");
-        refreshTop();
-        long last = settings.getLastConversation();
-        if (last > 0 && store.conversationExists(last) && !store.isPrivateConversation(last)) {
-            loadConversation(last, true);
-        } else {
-            startEmptySpace();
-        }
-        Ui.toast(this, "已退出隐私空间");
     }
 
     private void openHistory() {
         Intent i = new Intent(this, HistoryActivity.class);
         i.putExtra("current_id", conversationId);
-        i.putExtra("privacy", privateMode);
         startActivityForResult(i, REQ_HISTORY);
     }
 
@@ -959,25 +1042,83 @@ public class MainActivity extends ScaledActivity {
         startActivityForResult(i, REQ_SETTINGS);
     }
 
-    private void showModelSheet() {
-        List<Widgets.Item> items = new ArrayList<>();
-        items.add(new Widgets.Item("快速对话", settings.isThinking() ? IconView.SPARK : IconView.CHECK,
-                settings.isThinking() ? Ui.MUTED : Ui.ACCENT, false));
-        items.add(new Widgets.Item("深度思考 V4", settings.isThinking() ? IconView.CHECK : IconView.SPARK,
-                settings.isThinking() ? Ui.ACCENT : Ui.MUTED, false));
-        items.add(new Widgets.Item(settings.isSearchEnabled() ? "联网搜索 · 已开" : "联网搜索 · 已关",
-                IconView.GLOBE, settings.isSearchEnabled() ? Ui.ACCENT : Ui.MUTED, false));
-        Widgets.showSheet(this, "选择回答方式", items, index -> {
-            if (index == 2) {
-                toggleSearch();
-                return;
-            }
-            boolean think = index == 1;
-            if (think == settings.isThinking()) return;
-            settings.setThinking(think);
-            refreshTop();
-            Ui.toast(this, think ? "下一条将使用深度思考" : "已切换到快速对话");
+    private void toggleModePicker() {
+        if (modePopup != null && modePopup.isShowing()) {
+            modePopup.dismiss();
+            return;
+        }
+        showModePicker();
+    }
+
+    private void showModePicker() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+        panel.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
+
+        TextView heading = Ui.mediumText(this, "回答模式", 11, Ui.MUTED);
+        heading.setPadding(Ui.dp(this, 9), Ui.dp(this, 4), Ui.dp(this, 9), Ui.dp(this, 4));
+        panel.addView(heading);
+
+        addModePickerItem(panel, "快速对话", !settings.isThinking(),
+                () -> setThinkingMode(false));
+        addModePickerItem(panel, "深度思考", settings.isThinking(),
+                () -> setThinkingMode(true));
+        addModePickerItem(panel, settings.isSearchEnabled() ? "联网搜索 · 已开" : "联网搜索 · 已关",
+                settings.isSearchEnabled(), () -> {
+                    toggleSearch();
+                    dismissModePicker();
+                });
+
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int popupWidth = Math.min(Ui.dp(this, 170), screenWidth - Ui.dp(this, 12));
+        PopupWindow popup = new PopupWindow(panel, popupWidth,
+                ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        popup.setOutsideTouchable(true);
+        popup.setTouchable(true);
+        popup.setElevation(Ui.dp(this, 5));
+        popup.setClippingEnabled(true);
+        popup.setOnDismissListener(() -> {
+            if (modePopup == popup) modePopup = null;
         });
+        modePopup = popup;
+        popup.showAsDropDown(modeButton, 0, Ui.dp(this, 2), Gravity.CENTER);
+    }
+
+    private void addModePickerItem(LinearLayout panel, String label, boolean selected, Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 7), 0);
+        row.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
+        row.setClickable(true);
+        TextView text = Ui.mediumText(this, label, 11, selected ? Ui.ACCENT : Ui.TEXT);
+        text.setSingleLine(true);
+        text.setEllipsize(TextUtils.TruncateAt.END);
+        row.addView(text, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (selected) {
+            row.addView(new IconView(this, IconView.CHECK, Ui.ACCENT, 16),
+                    new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
+        }
+        row.setOnClickListener(v -> action.run());
+        panel.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 38)));
+    }
+
+    private void setThinkingMode(boolean thinking) {
+        if (settings.isThinking() != thinking) {
+            settings.setThinking(thinking);
+            refreshTop();
+            updateComposer();
+            Ui.toast(this, thinking ? "下一条将使用深度思考" : "已切换到快速对话");
+        }
+        dismissModePicker();
+    }
+
+    private void dismissModePicker() {
+        if (modePopup != null) modePopup.dismiss();
     }
 
     private void sendMessage(String forced) {
@@ -994,9 +1135,8 @@ public class MainActivity extends ScaledActivity {
         if (text.isEmpty()) return;
         hideKeyboard();
         if (conversationId <= 0) {
-            conversationId = store.createConversation(Ui.titleFrom(text), privateMode);
-            if (privateMode) settings.setPrivacyLastConversation(conversationId);
-            else settings.setLastConversation(conversationId);
+            conversationId = store.createConversation(Ui.titleFrom(text));
+            settings.setLastConversation(conversationId);
         }
         Message user = new Message("user", text);
         user.conversationId = conversationId;
@@ -1059,36 +1199,71 @@ public class MainActivity extends ScaledActivity {
             startChatStream(a, Prompts.chatSystem(settings));
             return;
         }
-        App.IO.execute(() -> new SearchClient().search(settings, question, 5, new SearchClient.Callback() {
-            @Override
-            public void onResults(List<SearchResult> results) {
-                App.MAIN.post(() -> {
+        a.searchNote = "正在判断是否需要联网搜索…";
+        MessageViewHolder holder = holders.get(a.id);
+        if (holder != null) holder.bind(a, true);
+        List<Message> recent = buildContext(msgId);
+        App.IO.execute(() -> new DeepSeekClient().planSearch(settings, recent, question,
+                (plan, error) -> App.MAIN.post(() -> {
                     if (!streaming || streamingMsgId != msgId) return;
-                    a.searching = false;
-                    a.sources = SearchResult.toJsonArray(results);
-                    store.updateSources(a.id, a.sources);
-                    if (results == null || results.isEmpty()) {
-                        a.searchNote = "没有检索到相关网页";
+                    if (error != null || plan == null) {
+                        a.searching = false;
+                        a.searchNote = "搜索判断失败，已直接回答";
+                        MessageViewHolder h = holders.get(a.id);
+                        if (h != null) h.bind(a, true);
+                        if (error != null) Ui.toast(MainActivity.this, error);
+                        startChatStream(a, Prompts.chatSystem(settings));
+                        return;
                     }
+                    if (!plan.shouldSearch) {
+                        a.searching = false;
+                        a.searchNote = "";
+                        MessageViewHolder h = holders.get(a.id);
+                        if (h != null) h.bind(a, true);
+                        startChatStream(a, Prompts.chatSystem(settings));
+                        return;
+                    }
+                    a.searchNote = "正在搜索：" + plan.query;
                     MessageViewHolder h = holders.get(a.id);
                     if (h != null) h.bind(a, true);
-                    startChatStream(a, Prompts.chatSystemWithSearch(settings, results));
-                });
-            }
+                    runOptimizedSearch(a, msgId, question, plan.query);
+                })));
+    }
 
-            @Override
-            public void onError(String message) {
-                App.MAIN.post(() -> {
-                    if (!streaming || streamingMsgId != msgId) return;
-                    a.searching = false;
-                    a.searchNote = "搜索失败，改为直接回答";
-                    MessageViewHolder h = holders.get(a.id);
-                    if (h != null) h.bind(a, true);
-                    Ui.toast(MainActivity.this, message);
-                    startChatStream(a, Prompts.chatSystem(settings));
-                });
-            }
-        }));
+    private void runOptimizedSearch(Message a, long msgId, String question, String query) {
+        App.IO.execute(() -> new SearchClient().search(settings, query, question, 5,
+                new SearchClient.Callback() {
+                    @Override
+                    public void onResults(List<SearchResult> results) {
+                        App.MAIN.post(() -> {
+                            if (!streaming || streamingMsgId != msgId) return;
+                            a.searching = false;
+                            a.sources = SearchResult.toJsonArray(results);
+                            store.updateSources(a.id, a.sources);
+                            if (results == null || results.isEmpty()) {
+                                a.searchNote = "没有检索到相关网页";
+                            } else {
+                                a.searchNote = "";
+                            }
+                            MessageViewHolder h = holders.get(a.id);
+                            if (h != null) h.bind(a, true);
+                            startChatStream(a, Prompts.chatSystemWithSearch(settings, results));
+                        });
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        App.MAIN.post(() -> {
+                            if (!streaming || streamingMsgId != msgId) return;
+                            a.searching = false;
+                            a.searchNote = "搜索失败，改为直接回答";
+                            MessageViewHolder h = holders.get(a.id);
+                            if (h != null) h.bind(a, true);
+                            Ui.toast(MainActivity.this, message);
+                            startChatStream(a, Prompts.chatSystem(settings));
+                        });
+                    }
+                }));
     }
 
     private void startChatStream(Message a, String systemPrompt) {
@@ -1291,31 +1466,41 @@ public class MainActivity extends ScaledActivity {
         });
     }
 
-    private void showMessageActions(Message m) {
+    private void copyRenderedMessage(Message message, String renderedText) {
+        String copy = renderedText == null ? "" : renderedText;
+        if (copy.endsWith(" ▍")) copy = copy.substring(0, copy.length() - 2);
+        if (TextUtils.isEmpty(copy)) copy = message.content;
+        if (TextUtils.isEmpty(copy)) copy = message.reasoning;
+        Ui.copy(this, copy);
+    }
+
+    private void showMessageActions(Message message, MessageViewHolder holder, TextView target) {
         List<Widgets.Item> items = new ArrayList<>();
-        items.add(new Widgets.Item("复制", IconView.COPY));
-        if (m.isAssistant() && !TextUtils.isEmpty(m.content)) {
+        items.add(new Widgets.Item("自由复制", IconView.COPY));
+        items.add(new Widgets.Item("复制整条", IconView.COPY));
+        if (message.isAssistant() && !TextUtils.isEmpty(message.content)) {
             items.add(new Widgets.Item("朗读", IconView.SPEAKER));
             items.add(new Widgets.Item("重新生成", IconView.REFRESH));
         }
-        if (m.isUser()) {
+        if (message.isUser()) {
             items.add(new Widgets.Item("编辑重发", IconView.EDIT));
         }
         items.add(new Widgets.Item("删除", IconView.TRASH, Ui.ERROR, true));
         Widgets.showSheet(this, null, items, index -> {
-            Widgets.Item it = items.get(index);
-            if ("复制".equals(it.label)) {
-                String copy = m.content;
-                if (TextUtils.isEmpty(copy)) copy = m.reasoning;
-                Ui.copy(this, copy);
-            } else if ("朗读".equals(it.label)) {
-                speak(m.content);
-            } else if ("重新生成".equals(it.label)) {
-                retryMessage(m);
-            } else if ("编辑重发".equals(it.label)) {
-                editUserMessage(m);
-            } else if ("删除".equals(it.label)) {
-                deleteFromMessage(m);
+            String action = items.get(index).label;
+            if ("自由复制".equals(action)) {
+                holder.enableFreeCopy(target);
+                Ui.toast(this, "已开启自由复制，再次长按文字拖选");
+            } else if ("复制整条".equals(action)) {
+                copyRenderedMessage(message, holder.body.getText().toString());
+            } else if ("朗读".equals(action)) {
+                speak(message.content);
+            } else if ("重新生成".equals(action)) {
+                retryMessage(message);
+            } else if ("编辑重发".equals(action)) {
+                editUserMessage(message);
+            } else if ("删除".equals(action)) {
+                deleteFromMessage(message);
             }
         });
     }
@@ -1639,11 +1824,6 @@ public class MainActivity extends ScaledActivity {
                 Ui.round(Color.WHITE, radiusDp, this));
     }
 
-    private RippleDrawable circleRippleColor(int color, float radiusDp) {
-        return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), Ui.round(color, radiusDp, this),
-                Ui.round(Color.WHITE, radiusDp, this));
-    }
-
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
@@ -1682,14 +1862,8 @@ public class MainActivity extends ScaledActivity {
     protected void onResume() {
         super.onResume();
         applyClockVisibility();
-        if (privateMode && !settings.hasPrivacyPin()) {
-            privateMode = false;
-            startEmptySpace();
-            refreshTop();
-        }
         if (!streaming && conversationId > 0
-                && (!store.conversationExists(conversationId)
-                || store.isPrivateConversation(conversationId) != privateMode)) {
+                && !store.conversationExists(conversationId)) {
             startEmptySpace();
         }
         if (getWindow() != null) {
@@ -1771,16 +1945,16 @@ public class MainActivity extends ScaledActivity {
 
             reasonBox = new LinearLayout(MainActivity.this);
             reasonBox.setOrientation(LinearLayout.VERTICAL);
-            reasonBox.setBackground(Ui.roundStroke(0xFF14141A, 14, 0xFF25252F, 1, MainActivity.this));
-            reasonBox.setPadding(Ui.dp(MainActivity.this, 10), Ui.dp(MainActivity.this, 7),
-                    Ui.dp(MainActivity.this, 10), Ui.dp(MainActivity.this, 8));
+            reasonBox.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, MainActivity.this));
+            reasonBox.setPadding(Ui.dp(MainActivity.this, 10), Ui.dp(MainActivity.this, 2),
+                    Ui.dp(MainActivity.this, 10), Ui.dp(MainActivity.this, 2));
             reasonBox.setVisibility(View.GONE);
 
             LinearLayout head = new LinearLayout(MainActivity.this);
             head.setOrientation(LinearLayout.HORIZONTAL);
             head.setGravity(Gravity.CENTER_VERTICAL);
             head.setClickable(true);
-            head.setMinimumHeight(Ui.dp(MainActivity.this, 30));
+            head.setMinimumHeight(Ui.dp(MainActivity.this, 22));
             IconView spark = new IconView(MainActivity.this, IconView.SPARK, Ui.ACCENT, 14);
             spark.setClickable(false);
             head.addView(spark);
@@ -1789,7 +1963,7 @@ public class MainActivity extends ScaledActivity {
                     ViewGroup.LayoutParams.WRAP_CONTENT, 1);
             rhlp.leftMargin = Ui.dp(MainActivity.this, 6);
             head.addView(reasonHeader, rhlp);
-            chevron = new IconView(MainActivity.this, IconView.CHEVRON_RIGHT, Ui.DIM, 17);
+            chevron = new IconView(MainActivity.this, IconView.CHEVRON_RIGHT, Ui.DIM, 14);
             chevron.setClickable(false);
             head.addView(chevron);
             head.setOnClickListener(v -> {
@@ -1798,9 +1972,15 @@ public class MainActivity extends ScaledActivity {
             });
             reasonBox.addView(head);
 
-            reasonBody = Ui.text(MainActivity.this, "", 12.5f, 0xFFB9BBC8);
+            reasonBody = Ui.text(MainActivity.this, "", 12.5f, Ui.MUTED);
             reasonBody.setLineSpacing(Ui.dp(MainActivity.this, 3), 1);
-            reasonBody.setPadding(0, Ui.dp(MainActivity.this, 7), 0, 0);
+            reasonBody.setPadding(0, Ui.dp(MainActivity.this, 4), 0, 0);
+            reasonBody.setTextIsSelectable(false);
+            reasonBody.setOnLongClickListener(v -> {
+                if (message != null) showMessageActions(message, this, reasonBody);
+                return true;
+            });
+            setMessageSelectionActions(reasonBody);
             reasonBody.setVisibility(View.GONE);
             reasonBox.addView(reasonBody);
 
@@ -1811,11 +1991,12 @@ public class MainActivity extends ScaledActivity {
             body.setIncludeFontPadding(false);
             body.setLineSpacing(Ui.dp(MainActivity.this, 4.5f), 1);
             body.setTextIsSelectable(false);
-            body.setLongClickable(true);
             body.setOnLongClickListener(v -> {
-                if (message != null) showMessageActions(message);
+                if (message != null) showMessageActions(message, this, body);
                 return true;
             });
+            setMessageSelectionActions(body);
+
             if (m.isUser()) {
                 body.setMaxWidth(Ui.dp(MainActivity.this, 252));
                 body.setBackground(Ui.bubble(Ui.USER_BUBBLE, MainActivity.this, true));
@@ -1844,6 +2025,61 @@ public class MainActivity extends ScaledActivity {
             bind(m, m.status == 1);
         }
 
+        private void setMessageSelectionActions(TextView target) {
+            target.setCustomSelectionActionModeCallback(new ActionMode.Callback() {
+                @Override
+                public boolean onCreateActionMode(ActionMode mode, Menu menu) {
+                    if (message == null) return false;
+                    menu.add(0, MENU_COPY_ALL, 10, "整条复制");
+                    if (message.isAssistant() && !TextUtils.isEmpty(message.content)) {
+                        menu.add(0, MENU_READ_MESSAGE, 20, "朗读");
+                        menu.add(0, MENU_RETRY_MESSAGE, 30, "重新生成");
+                    }
+                    if (message.isUser()) {
+                        menu.add(0, MENU_EDIT_MESSAGE, 40, "编辑重发");
+                    }
+                    menu.add(0, MENU_DELETE_MESSAGE, 50, "删除");
+                    return true;
+                }
+
+                @Override
+                public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
+                    return false;
+                }
+
+                @Override
+                public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+                    Message selectedMessage = message;
+                    if (selectedMessage == null) return false;
+                    int itemId = item.getItemId();
+                    if (itemId == MENU_COPY_ALL) {
+                        copyRenderedMessage(selectedMessage, body.getText().toString());
+                    } else if (itemId == MENU_READ_MESSAGE) {
+                        speak(selectedMessage.content);
+                    } else if (itemId == MENU_RETRY_MESSAGE) {
+                        retryMessage(selectedMessage);
+                    } else if (itemId == MENU_EDIT_MESSAGE) {
+                        editUserMessage(selectedMessage);
+                    } else if (itemId == MENU_DELETE_MESSAGE) {
+                        deleteFromMessage(selectedMessage);
+                    } else {
+                        return false;
+                    }
+                    mode.finish();
+                    return true;
+                }
+
+                @Override
+                public void onDestroyActionMode(ActionMode mode) {
+                }
+            });
+        }
+
+        void enableFreeCopy(TextView target) {
+            target.setOnLongClickListener(null);
+            target.setTextIsSelectable(true);
+        }
+
         void bind(Message m, boolean isStreaming) {
             if (m == null) return;
             this.message = m;
@@ -1854,10 +2090,12 @@ public class MainActivity extends ScaledActivity {
             if (m.searching) {
                 reasonBox.setVisibility(View.GONE);
                 body.setTextColor(Ui.MUTED);
-                body.setText("正在搜索网页…");
+                body.setText(m.searchNote == null || m.searchNote.isEmpty()
+                        ? "正在判断是否需要联网搜索…" : m.searchNote);
                 statusLine.setVisibility(View.VISIBLE);
                 statusLine.setTextColor(Ui.BLUE_LIGHT);
-                statusLine.setText("正在联网搜索…");
+                statusLine.setText(m.searchNote == null || m.searchNote.isEmpty()
+                        ? "智能联网搜索" : m.searchNote);
                 statusLine.setOnClickListener(null);
                 sourcesLine.setVisibility(View.GONE);
                 return;
@@ -1893,12 +2131,13 @@ public class MainActivity extends ScaledActivity {
                 }
             } else {
                 body.setTextColor(Ui.TEXT);
-                CharSequence rendered = Markdown.render(m.content, MainActivity.this);
+                boolean hasSearchSources = !SearchResult.listFromJson(m.sources).isEmpty();
+                CharSequence rendered = Markdown.render(m.content, MainActivity.this, hasSearchSources);
                 if (isStreaming) {
                     SpannableStringBuilder b = new SpannableStringBuilder(rendered);
                     int start = b.length();
                     b.append(" ▍");
-                    b.setSpan(new ForegroundColorSpan(Ui.ACCENT), start, b.length(),
+                    b.setSpan(new ForegroundColorSpan(Ui.TEXT), start, b.length(),
                             android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     body.setText(b);
                 } else {

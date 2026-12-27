@@ -330,9 +330,20 @@ public final class MathText {
                 } else if ("quad".equals(cmd) || "qquad".equals(cmd)
                         || "enspace".equals(cmd) || "thinspace".equals(cmd)) {
                     out.append("  ");
-                } else if ("begin".equals(cmd) || "end".equals(cmd)) {
+                } else if ("begin".equals(cmd)) {
+                    String environment = group(s, pos).trim();
+                    int[] end = findEnvironmentEnd(s, pos[0], environment);
+                    if (end == null) {
+                        UNKNOWN.add("begin{" + environment + "}");
+                        out.append(formatExpr(s.substring(pos[0])));
+                        pos[0] = s.length();
+                    } else {
+                        String body = s.substring(pos[0], end[0]);
+                        out.append(formatEnvironment(environment, body));
+                        pos[0] = end[1];
+                    }
+                } else if ("end".equals(cmd)) {
                     group(s, pos);
-                    out.append('\n');
                 } else if (SYMBOLS.containsKey(cmd)) {
                     out.append(SYMBOLS.get(cmd));
                     skipSpace(s, pos);
@@ -520,6 +531,217 @@ public final class MathText {
         }
         m.appendTail(b);
         return b.toString();
+    }
+
+    private static int[] findEnvironmentEnd(String s, int start, String environment) {
+        List<String> stack = new ArrayList<>();
+        stack.add(environment);
+        int i = start;
+        while (i < s.length()) {
+            int begin = s.indexOf("\\begin{", i);
+            int end = s.indexOf("\\end{", i);
+            if (begin < 0 && end < 0) return null;
+            boolean opening = begin >= 0 && (end < 0 || begin < end);
+            int token = opening ? begin : end;
+            int nameStart = token + (opening ? 7 : 5);
+            int nameEnd = s.indexOf('}', nameStart);
+            if (nameEnd < 0) return null;
+            String name = s.substring(nameStart, nameEnd).trim();
+            if (opening) {
+                stack.add(name);
+            } else if (!stack.isEmpty() && stack.get(stack.size() - 1).equals(name)) {
+                stack.remove(stack.size() - 1);
+                if (stack.isEmpty()) return new int[]{token, nameEnd + 1};
+            }
+            i = nameEnd + 1;
+        }
+        return null;
+    }
+
+    private static String formatEnvironment(String environment, String source) {
+        String body = source;
+        if ("array".equals(environment) || "alignedat".equals(environment)) {
+            int[] pos = {0};
+            skipSpace(body, pos);
+            if (pos[0] < body.length() && body.charAt(pos[0]) == '{') {
+                group(body, pos);
+                body = body.substring(pos[0]);
+            }
+        }
+        List<String> rows = splitEnvironment(body, true);
+        while (rows.size() > 1 && rows.get(rows.size() - 1).trim().isEmpty()) {
+            rows.remove(rows.size() - 1);
+        }
+        List<List<String>> cells = new ArrayList<>();
+        for (String row : rows) {
+            List<String> rowCells = splitEnvironment(row, false);
+            List<String> formatted = new ArrayList<>();
+            for (String cell : rowCells) formatted.add(formatExpr(cell.trim()).trim());
+            cells.add(formatted);
+        }
+
+        if ("cases".equals(environment)) return renderCases(cells);
+        if (isMatrixEnvironment(environment)) return renderMatrix(environment, cells);
+        if (isAlignmentEnvironment(environment) || "array".equals(environment)) {
+            return renderRows(cells, "  ");
+        }
+        if ("equation".equals(environment) || "equation*".equals(environment)
+                || "multline".equals(environment) || "multline*".equals(environment)) {
+            return renderRows(cells, "  ");
+        }
+
+        UNKNOWN.add("begin{" + environment + "}");
+        return renderRows(cells, "  ");
+    }
+
+    private static boolean isAlignmentEnvironment(String environment) {
+        return "aligned".equals(environment) || "alignedat".equals(environment)
+                || "split".equals(environment) || "align".equals(environment)
+                || "align*".equals(environment) || "flalign".equals(environment)
+                || "flalign*".equals(environment) || "gather".equals(environment)
+                || "gathered".equals(environment);
+    }
+
+    private static boolean isMatrixEnvironment(String environment) {
+        return "matrix".equals(environment) || "smallmatrix".equals(environment)
+                || "pmatrix".equals(environment) || "bmatrix".equals(environment)
+                || "Bmatrix".equals(environment) || "vmatrix".equals(environment)
+                || "Vmatrix".equals(environment);
+    }
+
+    private static String renderRows(List<List<String>> rows, String separator) {
+        StringBuilder out = new StringBuilder();
+        for (List<String> row : rows) {
+            if (out.length() > 0) out.append('\n');
+            for (int i = 0; i < row.size(); i++) {
+                if (i > 0) out.append(separator);
+                out.append(row.get(i));
+            }
+        }
+        return out.toString();
+    }
+
+    private static String renderCases(List<List<String>> rows) {
+        StringBuilder out = new StringBuilder();
+        for (int r = 0; r < rows.size(); r++) {
+            if (out.length() > 0) out.append('\n');
+            String brace;
+            if (rows.size() == 1) brace = "{";
+            else if (r == 0) brace = "⎧";
+            else if (r == rows.size() - 1) brace = "⎩";
+            else brace = "⎨";
+            List<String> row = rows.get(r);
+            out.append(brace).append(' ');
+            if (!row.isEmpty()) out.append(row.get(0));
+            if (row.size() > 1 && !row.get(1).isEmpty()) {
+                out.append("  ").append(row.get(1));
+            }
+        }
+        return out.toString();
+    }
+
+    private static String renderMatrix(String environment, List<List<String>> rows) {
+        int columns = 0;
+        for (List<String> row : rows) columns = Math.max(columns, row.size());
+        int[] widths = new int[columns];
+        for (List<String> row : rows) {
+            for (int c = 0; c < row.size(); c++) {
+                widths[c] = Math.max(widths[c], row.get(c).length());
+            }
+        }
+
+        StringBuilder out = new StringBuilder();
+        for (int r = 0; r < rows.size(); r++) {
+            if (r > 0) out.append('\n');
+            String[] delimiters = matrixDelimiters(environment, r, rows.size());
+            out.append(delimiters[0]);
+            List<String> row = rows.get(r);
+            for (int c = 0; c < columns; c++) {
+                String value = c < row.size() ? row.get(c) : "";
+                out.append(value);
+                if (c + 1 < columns) {
+                    out.append(spaces(widths[c] - value.length() + 2));
+                }
+            }
+            out.append(delimiters[1]);
+        }
+        return out.toString();
+    }
+
+    private static String[] matrixDelimiters(String environment, int row, int count) {
+        if ("matrix".equals(environment) || "smallmatrix".equals(environment)
+                || "array".equals(environment)) return new String[]{"", ""};
+        if ("vmatrix".equals(environment)) return new String[]{"| ", " |"};
+        if ("Vmatrix".equals(environment)) return new String[]{"‖ ", " ‖"};
+        if (count == 1) {
+            if ("pmatrix".equals(environment)) return new String[]{"(", ")"};
+            if ("bmatrix".equals(environment)) return new String[]{"[", "]"};
+            return new String[]{"{", "}"};
+        }
+        boolean first = row == 0;
+        boolean last = row == count - 1;
+        if ("pmatrix".equals(environment)) {
+            return new String[]{first ? "⎛ " : last ? "⎝ " : "⎜ ",
+                    first ? " ⎞" : last ? " ⎠" : " ⎟"};
+        }
+        if ("bmatrix".equals(environment)) {
+            return new String[]{first ? "⎡ " : last ? "⎣ " : "⎢ ",
+                    first ? " ⎤" : last ? " ⎦" : " ⎥"};
+        }
+        return new String[]{first ? "⎧ " : last ? "⎩ " : "⎨ ",
+                first ? " ⎫" : last ? " ⎭" : " ⎬"};
+    }
+
+    private static List<String> splitEnvironment(String source, boolean rows) {
+        List<String> parts = new ArrayList<>();
+        int start = 0;
+        int braces = 0;
+        int nested = 0;
+        int i = 0;
+        while (i < source.length()) {
+            if (source.startsWith("\\begin{", i) || source.startsWith("\\end{", i)) {
+                boolean opening = source.startsWith("\\begin{", i);
+                int nameEnd = source.indexOf('}', i + (opening ? 7 : 5));
+                if (nameEnd >= 0) {
+                    nested += opening ? 1 : -1;
+                    i = nameEnd + 1;
+                    continue;
+                }
+            }
+            if (braces == 0 && nested == 0) {
+                if (rows && source.startsWith("\\\\", i)) {
+                    parts.add(source.substring(start, i));
+                    i += 2;
+                    if (i < source.length() && source.charAt(i) == '[') {
+                        int close = source.indexOf(']', i + 1);
+                        if (close >= 0) i = close + 1;
+                    }
+                    start = i;
+                    continue;
+                }
+                if (!rows && source.charAt(i) == '&') {
+                    parts.add(source.substring(start, i));
+                    start = ++i;
+                    continue;
+                }
+            }
+            char ch = source.charAt(i);
+            if (ch == '\\') {
+                i += Math.min(2, source.length() - i);
+                continue;
+            }
+            if (ch == '{') braces++;
+            else if (ch == '}' && braces > 0) braces--;
+            i++;
+        }
+        parts.add(source.substring(start));
+        return parts;
+    }
+
+    private static String spaces(int count) {
+        StringBuilder out = new StringBuilder(Math.max(0, count));
+        for (int i = 0; i < count; i++) out.append(' ');
+        return out.toString();
     }
 
     private static String flattenSqrt(String s) {

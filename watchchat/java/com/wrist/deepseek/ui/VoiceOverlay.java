@@ -45,7 +45,7 @@ public class VoiceOverlay extends FrameLayout {
     public VoiceOverlay(Context c, Listener listener) {
         super(c);
         this.listener = listener;
-        setBackgroundColor(0xFC08080A);
+        setBackgroundColor(Color.BLACK);
         setClickable(true);
         setFocusable(true);
         setVisibility(GONE);
@@ -63,7 +63,7 @@ public class VoiceOverlay extends FrameLayout {
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 42)));
 
         IconView close = new IconView(c, IconView.CLOSE, Ui.MUTED, 30);
-        close.setBackground(Ui.ripple(0x22FFFFFF, 15, c));
+        close.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, c));
         close.setOnClickListener(v -> {
             if (listener != null) listener.onCancel();
         });
@@ -78,7 +78,7 @@ public class VoiceOverlay extends FrameLayout {
         whisperPill = Ui.mediumText(c, "悄悄话", 11, Ui.MUTED);
         whisperPill.setGravity(Gravity.CENTER);
         whisperPill.setPadding(Ui.dp(c, 10), 0, Ui.dp(c, 10), 0);
-        whisperPill.setBackground(Ui.roundStroke(0xFF17171D, 14, Ui.BORDER, 1, c));
+        whisperPill.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, c));
         whisperPill.setClickable(true);
         whisperPill.setOnClickListener(v -> {
             whisper = !whisper;
@@ -124,7 +124,7 @@ public class VoiceOverlay extends FrameLayout {
         result.setVisibility(GONE);
         result.setMaxLines(4);
         result.setPadding(Ui.dp(c, 12), Ui.dp(c, 9), Ui.dp(c, 12), Ui.dp(c, 9));
-        result.setBackground(Ui.roundStroke(0xFF17171D, 12, Ui.BORDER, 1, c));
+        result.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, c));
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rlp.topMargin = Ui.dp(c, 10);
@@ -136,7 +136,7 @@ public class VoiceOverlay extends FrameLayout {
         errorActions.setVisibility(GONE);
         TextView retry = Ui.mediumText(c, "重试", 13, Ui.BLUE_LIGHT);
         retry.setGravity(Gravity.CENTER);
-        retry.setBackground(Ui.ripple(0x334D6BFE, 11, c));
+        retry.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, c));
         retry.setClickable(true);
         retry.setOnClickListener(v -> {
             if (listener != null) listener.onRetry();
@@ -144,7 +144,7 @@ public class VoiceOverlay extends FrameLayout {
         errorActions.addView(retry, new LinearLayout.LayoutParams(Ui.dp(c, 76), Ui.dp(c, 36)));
         TextView cancel = Ui.mediumText(c, "关闭", 13, Ui.MUTED);
         cancel.setGravity(Gravity.CENTER);
-        cancel.setBackground(Ui.ripple(0x22FFFFFF, 11, c));
+        cancel.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, c));
         cancel.setClickable(true);
         cancel.setOnClickListener(v -> {
             if (listener != null) listener.onCancel();
@@ -164,11 +164,11 @@ public class VoiceOverlay extends FrameLayout {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         FrameLayout stopWrap = new FrameLayout(c);
-        GradientDrawable stopBg = Ui.round(0xFFF2F2F7, 34, c);
+        GradientDrawable stopBg = Ui.roundStroke(Color.BLACK, 34, Ui.BORDER, 1, c);
         stopWrap.setBackground(stopBg);
         stopButton = stopWrap;
         stopButton.setClickable(true);
-        IconView stopIcon = new IconView(c, IconView.STOP, 0xFF111114, 24);
+        IconView stopIcon = new IconView(c, IconView.STOP, Ui.TEXT, 24);
         stopIcon.setClickable(false);
         FrameLayout.LayoutParams silp = new FrameLayout.LayoutParams(
                 Ui.dp(c, 24), Ui.dp(c, 24));
@@ -292,9 +292,8 @@ public class VoiceOverlay extends FrameLayout {
     private void updateWhisperPill() {
         whisperPill.setText(whisper ? "悄悄话 · 开" : "悄悄话");
         whisperPill.setTextColor(whisper ? Ui.TEXT : Ui.MUTED);
-        whisperPill.setBackground(whisper
-                ? Ui.round(0xFF3448C9, 14, getContext())
-                : Ui.roundStroke(0xFF17171D, 14, Ui.BORDER, 1, getContext()));
+        whisperPill.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS,
+                whisper ? Ui.TEXT : Ui.BORDER, 1, getContext()));
     }
 
     public boolean isWhisper() {

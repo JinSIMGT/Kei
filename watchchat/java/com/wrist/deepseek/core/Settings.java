@@ -3,19 +3,13 @@ package com.wrist.deepseek.core;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.text.TextUtils;
-import android.util.Base64;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.PBEKeySpec;
 
 /** All user preferences live here. API keys are encrypted by {@link SecureStore}. */
 public class Settings {
@@ -39,6 +33,8 @@ public class Settings {
     public Settings(Context context) {
         p = context.getSharedPreferences("watchdeepseek", Context.MODE_PRIVATE);
         secrets = new SecureStore();
+        p.edit().remove("privacy_pin").remove("privacy_last_conversation").apply();
+        p.edit().remove("side_menu").apply();
         ensureProviderProfiles();
         // Move users who never chose a non-default engine onto DeepSeek's
         // official ASR endpoint. Explicit choices such as XingChen/SenseVoice
@@ -72,15 +68,17 @@ public class Settings {
         public final String provider;
         public final String base;
         public final String model;
+        public final String modelDisplayName;
         public final String apiKey;
 
         ProviderProfile(String id, String name, String provider, String base,
-                        String model, String apiKey) {
+                        String model, String modelDisplayName, String apiKey) {
             this.id = id;
             this.name = name;
             this.provider = provider;
             this.base = base;
             this.model = model;
+            this.modelDisplayName = modelDisplayName;
             this.apiKey = apiKey;
         }
     }
@@ -106,6 +104,7 @@ public class Settings {
                 getLegacyProvider(),
                 getLegacyBase(),
                 getLegacyModel(),
+                "",
                 getLegacyApiKey());
         saveProviderProfiles(java.util.Collections.singletonList(legacy));
         p.edit().putString("active_provider_profile", legacy.id).apply();
@@ -126,6 +125,7 @@ public class Settings {
                         normalizeProvider(o.optString("provider", PROVIDER_CUSTOM)),
                         o.optString("base", ""),
                         o.optString("model", ""),
+                        o.optString("model_display_name", ""),
                         secrets.decrypt(o.optString("key", ""))));
             }
         } catch (Throwable ignored) {
@@ -147,6 +147,7 @@ public class Settings {
                 o.put("provider", profile.provider);
                 o.put("base", profile.base);
                 o.put("model", profile.model);
+                o.put("model_display_name", profile.modelDisplayName);
                 o.put("key", secrets.encrypt(profile.apiKey));
                 arr.put(o);
             }
@@ -195,7 +196,7 @@ public class Settings {
         ProviderProfile profile = new ProviderProfile(
                 id, safeName, normalized,
                 getDefaultBase(normalized),
-                getDefaultModel(normalized), "");
+                getDefaultModel(normalized), "", "");
         List<ProviderProfile> profiles = new ArrayList<>(getProviderProfiles());
         profiles.add(profile);
         saveProviderProfiles(profiles);
@@ -226,6 +227,12 @@ public class Settings {
 
     private void updateProviderProfile(String id, String name, String provider,
                                        String base, String model, String apiKey) {
+        updateProviderProfile(id, name, provider, base, model, null, apiKey);
+    }
+
+    private void updateProviderProfile(String id, String name, String provider,
+                                       String base, String model, String modelDisplayName,
+                                       String apiKey) {
         List<ProviderProfile> profiles = getProviderProfiles();
         List<ProviderProfile> updated = new ArrayList<>();
         for (ProviderProfile profile : profiles) {
@@ -239,6 +246,10 @@ public class Settings {
                     provider == null ? profile.provider : normalizeProvider(provider),
                     base == null ? profile.base : base.trim(),
                     model == null ? profile.model : model.trim(),
+                    modelDisplayName != null ? modelDisplayName.trim()
+                            : (model != null && !model.trim().equals(profile.model))
+                            || (provider != null && !normalizeProvider(provider).equals(profile.provider))
+                            ? "" : profile.modelDisplayName,
                     apiKey == null ? profile.apiKey : apiKey.trim()));
         }
         saveProviderProfiles(updated);
@@ -456,10 +467,53 @@ public class Settings {
         return v;
     }
 
+    public String getModelDisplayName() {
+        ProviderProfile profile = getActiveProviderProfile();
+        if (!TextUtils.isEmpty(profile.modelDisplayName)) return profile.modelDisplayName;
+        return displayModelName(getModel());
+    }
+
     public void setModel(String value) {
+        setModel(value, "");
+    }
+
+    public void setModel(String value, String displayName) {
         ProviderProfile active = getActiveProviderProfile();
-        updateProviderProfile(active.id, null, null, null,
-                value == null ? "" : value.trim(), null);
+        String model = value == null ? "" : value.trim();
+        updateProviderProfile(active.id, null, null, null, model,
+                displayName == null ? "" : displayName.trim(), null);
+    }
+
+    public static String displayModelName(String modelId) {
+        if (TextUtils.isEmpty(modelId)) return "AI";
+        String id = modelId.trim();
+        String lower = id.toLowerCase(java.util.Locale.ROOT);
+        if (lower.startsWith("deepseek-")) {
+            return "DeepSeek " + titleWords(id.substring("deepseek-".length()));
+        }
+        if (lower.startsWith("gpt-")) return "GPT-" + id.substring(4);
+        if (lower.startsWith("claude-")) return titleWords(id.replace('-', ' '));
+        if (lower.startsWith("gemini-")) return titleWords(id.replace('-', ' '));
+        return titleWords(id.replace('/', ' ').replace('_', ' ').replace('-', ' '));
+    }
+
+    private static String titleWords(String value) {
+        String[] words = value.split("\\s+");
+        StringBuilder result = new StringBuilder();
+        for (String word : words) {
+            if (word.isEmpty()) continue;
+            if (result.length() > 0) result.append(' ');
+            if (word.matches("(?i)v\\d+.*")) {
+                result.append(word.toUpperCase(java.util.Locale.ROOT));
+            } else if (word.matches("\\d+(?:\\.\\d+)*[a-zA-Z]?")) {
+                result.append(word);
+            } else if (word.length() <= 3) {
+                result.append(word.toUpperCase(java.util.Locale.ROOT));
+            } else {
+                result.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+            }
+        }
+        return result.toString();
     }
 
     public boolean isThinking() {
@@ -580,15 +634,6 @@ public class Settings {
         p.edit().putBoolean("hold_fast", value).apply();
     }
 
-    /** true: drawer slides in from the left. false: the original bottom sheet. */
-    public boolean isSideMenu() {
-        return p.getBoolean("side_menu", true);
-    }
-
-    public void setSideMenu(boolean value) {
-        p.edit().putBoolean("side_menu", value).apply();
-    }
-
     public boolean isShowClock() {
         return p.getBoolean("show_clock", true);
     }
@@ -641,55 +686,6 @@ public class Settings {
 
     public long getLastConversation() {
         return p.getLong("last_conversation", 0);
-    }
-
-    public long getPrivacyLastConversation() {
-        return p.getLong("privacy_last_conversation", 0);
-    }
-
-    public void setPrivacyLastConversation(long id) {
-        p.edit().putLong("privacy_last_conversation", id).apply();
-    }
-
-    /** PINs are never stored in plain text: PBKDF2-HMAC-SHA1, 12k rounds, per-device salt. */
-    public boolean hasPrivacyPin() {
-        return !s("privacy_pin", "").isEmpty();
-    }
-
-    public void setPrivacyPin(String pin) {
-        try {
-            byte[] salt = new byte[16];
-            new SecureRandom().nextBytes(salt);
-            byte[] hash = pbkdf2(pin, salt, 12000);
-            String stored = "v1:12000:" + Base64.encodeToString(salt, Base64.NO_WRAP)
-                    + ":" + Base64.encodeToString(hash, Base64.NO_WRAP);
-            p.edit().putString("privacy_pin", stored).apply();
-        } catch (Throwable ignored) {
-        }
-    }
-
-    public boolean verifyPrivacyPin(String pin) {
-        if (pin == null || !hasPrivacyPin()) return false;
-        try {
-            String[] parts = s("privacy_pin", "").split(":");
-            if (parts.length != 4) return false;
-            int iterations = Integer.parseInt(parts[1]);
-            byte[] salt = Base64.decode(parts[2], Base64.NO_WRAP);
-            byte[] expected = Base64.decode(parts[3], Base64.NO_WRAP);
-            byte[] actual = pbkdf2(pin, salt, iterations);
-            return MessageDigest.isEqual(expected, actual);
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
-    public void clearPrivacyPin() {
-        p.edit().remove("privacy_pin").remove("privacy_last_conversation").apply();
-    }
-
-    private static byte[] pbkdf2(String pin, byte[] salt, int iterations) throws Exception {
-        PBEKeySpec spec = new PBEKeySpec(pin.toCharArray(), salt, iterations, 256);
-        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1").generateSecret(spec).getEncoded();
     }
 
     public void setLastConversation(long id) {

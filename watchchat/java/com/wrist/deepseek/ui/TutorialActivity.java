@@ -34,10 +34,10 @@ public class TutorialActivity extends ScaledActivity {
             "聊天与深度思考", "联网搜索", "按住说话", "隐私与个性化"
     };
     private static final String[] BODIES = {
-            "点右上角 + 开始新对话\n点左上角菜单查看历史、隐私空间和设置\n点顶部标题切换快速对话 / 深度思考",
-            "输入栏左侧地球开启联网搜索\n回答会带 [1] 引用，下方可查看来源\n点来源列表可复制链接",
+            "点右上角 + 开始新对话\n顶部“历史”“设置”可查看对话或修改配置\n点顶部“模式”切换快速对话 / 深度思考",
+            "在顶部“模式”菜单开启智能联网搜索\n模型判断需要实时资料时会优化搜索词并搜索\n回答会带 [1] 引用，下方可查看来源",
             "轻点输入框打字\n按住输入框说话，松手自动发送\n上滑取消\n麦克风图标点击后可录音，手动点击确认后才识别你说的话",
-            "菜单 → 隐私空间：四位密码隔离对话\n设置 → 个性化：切换菜单样式、关闭时间\n设置 → 语音输入：切换识别模型"
+            "设置 → 数据管理：清空聊天记录\n设置 → 外观与交互：显示时间、调整缩放\n设置 → 语音与回答：切换识别模型"
     };
 
     @Override
@@ -79,7 +79,7 @@ public class TutorialActivity extends ScaledActivity {
         root.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 45)));
         IconView back = new IconView(this, IconView.BACK, Ui.TEXT, 34);
-        back.setBackground(Ui.ripple(0x1FFFFFFF, 17, this));
+        back.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
         back.setOnClickListener(v -> finish());
         bar.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
         TextView title = Ui.mediumText(this, "使用教程", 16, Ui.TEXT);
@@ -107,8 +107,8 @@ public class TutorialActivity extends ScaledActivity {
 
         LinearLayout iconBox = new LinearLayout(this);
         iconBox.setGravity(Gravity.CENTER);
-        iconBox.setBackground(Ui.roundStroke(0xFF17243A, 38, 0xFF2D4568, 1, this));
-        icon = new IconView(this, ICONS[0], 0xFF9FC0FF, 40);
+        iconBox.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
+        icon = new IconView(this, ICONS[0], Ui.TEXT, 40);
         iconBox.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
         slide.addView(iconBox, new LinearLayout.LayoutParams(Ui.dp(this, 78), Ui.dp(this, 78)));
 
@@ -127,7 +127,7 @@ public class TutorialActivity extends ScaledActivity {
         hlp.topMargin = Ui.dp(this, 7);
         slide.addView(heading, hlp);
 
-        body = Ui.text(this, BODIES[0], 11.5f, 0xFFB9BECA);
+        body = Ui.text(this, BODIES[0], 11.5f, Ui.MUTED);
         body.setGravity(Gravity.CENTER);
         body.setLineSpacing(Ui.dp(this, 4), 1);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
@@ -169,11 +169,12 @@ public class TutorialActivity extends ScaledActivity {
         });
         buttons.addView(prev, new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1));
 
-        next = Ui.mediumText(this, "下一步", 13, Color.WHITE);
+        next = Ui.mediumText(this, "下一步", 13, Ui.TEXT);
         next.setGravity(Gravity.CENTER);
         next.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x33FFFFFF),
-                Ui.round(Ui.ACCENT, 20, this), Ui.round(Color.WHITE, 20, this)));
+                Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this),
+                Ui.round(Color.WHITE, Ui.CONTROL_RADIUS, this)));
         next.setClickable(true);
         next.setOnClickListener(v -> {
             if (page < HEADINGS.length - 1) {
@@ -193,8 +194,8 @@ public class TutorialActivity extends ScaledActivity {
         dots.removeAllViews();
         for (int i = 0; i < HEADINGS.length; i++) {
             View d = new View(this);
-            d.setBackground(Ui.round(i == page ? Ui.ACCENT : 0xFF3A3F4C,
-                    i == page ? 3.5f : 2.5f, this));
+            d.setBackground(Ui.roundStroke(Color.BLACK,
+                    i == page ? 3.5f : 2.5f, i == page ? Ui.TEXT : Ui.DIM, 1, this));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     Ui.dp(this, i == page ? 16 : 5), Ui.dp(this, 5));
             lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);

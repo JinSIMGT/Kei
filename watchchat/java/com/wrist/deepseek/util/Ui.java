@@ -22,20 +22,21 @@ import java.util.Date;
 import java.util.Locale;
 
 public final class Ui {
-    public static final int BG = 0xFF08080A;
-    public static final int SURFACE = 0xFF131317;
-    public static final int SURFACE2 = 0xFF1B1B22;
-    public static final int SURFACE3 = 0xFF25252E;
-    public static final int BORDER = 0xFF2C2C35;
+    public static final float CONTROL_RADIUS = 5f;
+    public static final int BG = Color.BLACK;
+    public static final int SURFACE = Color.BLACK;
+    public static final int SURFACE2 = Color.BLACK;
+    public static final int SURFACE3 = Color.BLACK;
+    public static final int BORDER = 0xFF454545;
     public static final int TEXT = 0xFFF4F4F7;
     public static final int MUTED = 0xFF9A9AA6;
     public static final int DIM = 0xFF6C6C78;
-    public static final int ACCENT = 0xFF4D6BFE;
-    public static final int ACCENT_DARK = 0xFF2F49D8;
-    public static final int USER_BUBBLE = 0xFF3A55E8;
-    public static final int BLUE_LIGHT = 0xFF97A9FF;
+    public static final int ACCENT = 0xFFE6E6E6;
+    public static final int ACCENT_DARK = 0xFFBDBDBD;
+    public static final int USER_BUBBLE = Color.BLACK;
+    public static final int BLUE_LIGHT = 0xFFE0E0E0;
     public static final int ERROR = 0xFFFF7373;
-    public static final int CODE_BG = 0xFF1C1C24;
+    public static final int CODE_BG = Color.BLACK;
 
     private static Typeface regular;
     private static Typeface medium;
@@ -86,7 +87,8 @@ public final class Ui {
         float r = dp(c, 19);
         float small = dp(c, 6);
         GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
+        d.setColor(BG);
+        d.setStroke(Math.max(1, dp(c, 1)), BORDER);
         if (user) {
             d.setCornerRadii(new float[]{r, r, r, r, r, r, small, small});
         } else {

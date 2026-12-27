@@ -11,6 +11,7 @@ import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StrikethroughSpan;
+import android.text.style.SubscriptSpan;
 import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
 import android.text.style.UnderlineSpan;
@@ -26,6 +27,10 @@ public final class Markdown {
     }
 
     public static CharSequence render(String md, Context c) {
+        return render(md, c, false);
+    }
+
+    public static CharSequence render(String md, Context c, boolean searchCitations) {
         if (md == null || md.isEmpty()) return "";
         try {
             md = MathText.formatMarkdown(md);
@@ -57,12 +62,12 @@ public final class Markdown {
                 if (line.charAt(0) == MathText.BLOCK) {
                     String t = line.substring(1);
                     int start = out.length();
-                    inline(out, t, c, 0xFFDCE8FF);
+                    inline(out, t, c, Ui.TEXT, searchCitations);
                     out.setSpan(new AbsoluteSizeSpan(Ui.sp(c, 20.5f)), start, out.length(),
                             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     out.setSpan(new AlignmentSpan.Standard(Layout.Alignment.ALIGN_CENTER),
                             start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    out.setSpan(new ForegroundColorSpan(0xFFDCE8FF), start, out.length(),
+                    out.setSpan(new ForegroundColorSpan(Ui.TEXT), start, out.length(),
                             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     continue;
                 }
@@ -81,7 +86,7 @@ public final class Markdown {
                     while (i < line.length() && i < 6 && line.charAt(i) == '#') i++;
                     String t = line.substring(i).trim();
                     int start = out.length();
-                    inline(out, t, c);
+                    inline(out, t, c, 0, searchCitations);
                     out.setSpan(new StyleSpan(Typeface.BOLD), start, out.length(),
                             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     float scale = i <= 2 ? 1.24f : 1.12f;
@@ -98,7 +103,7 @@ public final class Markdown {
                     out.setSpan(new ForegroundColorSpan(Ui.ACCENT), start, out.length(),
                             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     int content = out.length();
-                    inline(out, t, c);
+                    inline(out, t, c, 0, searchCitations);
                     out.setSpan(new ForegroundColorSpan(Ui.MUTED), content, out.length(),
                             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     continue;
@@ -111,11 +116,11 @@ public final class Markdown {
                     out.append("•  ");
                     out.setSpan(new ForegroundColorSpan(Ui.ACCENT), start, out.length(),
                             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    inline(out, t, c);
+                    inline(out, t, c, 0, searchCitations);
                     continue;
                 }
                 if (line.matches("^\\s*\\d+[.)]\\s+.*")) {
-                    inline(out, line.trim(), c);
+                    inline(out, line.trim(), c, 0, searchCitations);
                     continue;
                 }
                 if (line.indexOf('|') >= 0 && line.indexOf('|') != line.lastIndexOf('|')) {
@@ -129,10 +134,10 @@ public final class Markdown {
                         if (i > 0) row.append("  ·  ");
                         row.append(cells[i].trim());
                     }
-                    inline(out, row.toString(), c);
+                    inline(out, row.toString(), c, 0, searchCitations);
                     continue;
                 }
-                inline(out, line, c);
+                inline(out, line, c, 0, searchCitations);
             }
             if (out.length() > 30000) {
                 out.delete(30000, out.length());
@@ -152,17 +157,22 @@ public final class Markdown {
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         out.setSpan(new AbsoluteSizeSpan(Ui.sp(c, 12.5f)), start, out.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        out.setSpan(new ForegroundColorSpan(0xFFD4D7E3), start, out.length(),
+        out.setSpan(new ForegroundColorSpan(Ui.TEXT), start, out.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        out.setSpan(new BackgroundColorSpan(0xFF17171E), start, out.length(),
+        out.setSpan(new BackgroundColorSpan(Ui.CODE_BG), start, out.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     private static void inline(SpannableStringBuilder out, String s, Context c) {
-        inline(out, s, c, 0);
+        inline(out, s, c, 0, false);
     }
 
     private static void inline(SpannableStringBuilder out, String s, Context c, int formulaColor) {
+        inline(out, s, c, formulaColor, false);
+    }
+
+    private static void inline(SpannableStringBuilder out, String s, Context c,
+                               int formulaColor, boolean searchCitations) {
         int i = 0;
         int bold = -1, italic = -1, strike = -1, code = -1;
         while (i < s.length()) {
@@ -236,9 +246,9 @@ public final class Markdown {
                 if (code >= 0) {
                     out.setSpan(new TypefaceSpan("monospace"), code, out.length(),
                             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    out.setSpan(new BackgroundColorSpan(0xFF24242D), code, out.length(),
+                    out.setSpan(new BackgroundColorSpan(Ui.CODE_BG), code, out.length(),
                             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    out.setSpan(new ForegroundColorSpan(0xFFE2E4F0), code, out.length(),
+                    out.setSpan(new ForegroundColorSpan(Ui.TEXT), code, out.length(),
                             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     out.setSpan(new AbsoluteSizeSpan(Ui.sp(c, 13.5f)), code, out.length(),
                             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -248,6 +258,22 @@ public final class Markdown {
                 }
                 i++;
                 continue;
+            }
+            if (code < 0 && searchCitations && ch == '[') {
+                int close = s.indexOf(']', i + 1);
+                if (close > i + 1 && (close + 1 >= s.length() || s.charAt(close + 1) != '(')) {
+                    String number = s.substring(i + 1, close);
+                    if (number.matches("\\d{1,3}")) {
+                        int start = out.length();
+                        out.append(s, i, close + 1);
+                        out.setSpan(new RelativeSizeSpan(0.72f), start, out.length(),
+                                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        out.setSpan(new SubscriptSpan(), start, out.length(),
+                                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        i = close + 1;
+                        continue;
+                    }
+                }
             }
             if (code < 0 && ch == '[') {
                 int close = s.indexOf("](", i + 1);
@@ -278,7 +304,7 @@ public final class Markdown {
         if (strike >= 0) out.setSpan(new StrikethroughSpan(), strike, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (code >= 0) {
             out.setSpan(new TypefaceSpan("monospace"), code, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            out.setSpan(new BackgroundColorSpan(0xFF24242D), code, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            out.setSpan(new BackgroundColorSpan(Ui.CODE_BG), code, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
     }
 }

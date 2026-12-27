@@ -3,10 +3,7 @@ package com.wrist.deepseek.ui;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.Shader;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
@@ -53,7 +50,7 @@ public class HoldVoiceOverlay extends FrameLayout {
         card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 11));
-        card.setBackground(Ui.roundStroke(0xF2131319, 22, 0xFF30303B, 1, c));
+        card.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, c));
         card.setElevation(Ui.dp(c, 10));
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -69,8 +66,8 @@ public class HoldVoiceOverlay extends FrameLayout {
         card.addView(top);
 
         FrameLayout mic = new FrameLayout(c);
-        mic.setBackground(Ui.round(Ui.ACCENT, 15, c));
-        IconView micIcon = new IconView(c, IconView.MIC, Color.WHITE, 17);
+        mic.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, c));
+        IconView micIcon = new IconView(c, IconView.MIC, Ui.TEXT, 17);
         micIcon.setClickable(false);
         FrameLayout.LayoutParams milp = new FrameLayout.LayoutParams(Ui.dp(c, 17), Ui.dp(c, 17));
         milp.gravity = Gravity.CENTER;
@@ -93,7 +90,7 @@ public class HoldVoiceOverlay extends FrameLayout {
         fastBadge = Ui.mediumText(c, "极速", 9, Ui.BLUE_LIGHT);
         fastBadge.setGravity(Gravity.CENTER);
         fastBadge.setPadding(Ui.dp(c, 6), 0, Ui.dp(c, 6), 0);
-        fastBadge.setBackground(Ui.round(0xFF202C5A, 7, c));
+        fastBadge.setBackground(Ui.roundStroke(Color.BLACK, 7, Ui.BORDER, 1, c));
         fastBadge.setVisibility(GONE);
         LinearLayout.LayoutParams fblp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(c, 18));
@@ -126,7 +123,7 @@ public class HoldVoiceOverlay extends FrameLayout {
         cancelArmed = false;
         this.fast = fast;
         this.whisper = whisper;
-        card.setBackground(Ui.roundStroke(0xF2131319, 22, 0xFF30303B, 1, getContext()));
+        card.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, getContext()));
         setVisibility(VISIBLE);
         title.setText("松手发送");
         title.setTextColor(Ui.TEXT);
@@ -168,14 +165,14 @@ public class HoldVoiceOverlay extends FrameLayout {
             subtitle.setText("已上滑，松手不会发送");
             subtitle.setTextColor(0xFFFFA3A3);
             hint.setText("松手丢弃这段语音");
-            card.setBackground(Ui.roundStroke(0xF2131319, 22, 0xFF6A3232, 1, getContext()));
+            card.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.ERROR, 1, getContext()));
         } else {
             title.setText("松手发送");
             title.setTextColor(Ui.TEXT);
             subtitle.setText(whisper ? "正在聆听 · 悄悄话" : "正在聆听");
             subtitle.setTextColor(Ui.MUTED);
             hint.setText(fast ? "上滑取消 · 极速，松手发送" : "上滑取消 · 松手发送");
-            card.setBackground(Ui.roundStroke(0xF2131319, 22, 0xFF30303B, 1, getContext()));
+            card.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, getContext()));
         }
     }
 
@@ -198,7 +195,7 @@ public class HoldVoiceOverlay extends FrameLayout {
         timer.setText("…");
         fastBadge.setVisibility(GONE);
         cancelArmed = false;
-        card.setBackground(Ui.roundStroke(0xF2131319, 22, 0xFF30303B, 1, getContext()));
+        card.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, getContext()));
         hint.setText("马上发送");
         wave.setActive(false);
     }
@@ -250,6 +247,10 @@ public class HoldVoiceOverlay extends FrameLayout {
             int count = 25;
             float gap = w / (count + 2f);
             float cy = h / 2f;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(Ui.dp(getContext(), 2.4f));
+            paint.setColor(Ui.MUTED);
             long now = SystemClock.uptimeMillis();
             for (int i = 0; i < count; i++) {
                 float base = 0.16f + 0.16f * (float) Math.abs(Math.sin(now / 340f + i * 0.55f));
@@ -258,14 +259,8 @@ public class HoldVoiceOverlay extends FrameLayout {
                 if (!active) base *= 0.35f;
                 float bh = Ui.dp(getContext(), 2.2f) + base * Ui.dp(getContext(), 17f);
                 float x = gap * (i + 1.35f);
-                RectF bar = new RectF(x - Ui.dp(getContext(), 1.2f), cy - bh / 2,
-                        x + Ui.dp(getContext(), 1.2f), cy + bh / 2);
-                paint.setShader(new LinearGradient(0, cy - bh / 2, 0, cy + bh / 2,
-                        new int[]{0xFF8296FF, 0xFF4D6BFE}, null, Shader.TileMode.CLAMP));
-                canvas.drawRoundRect(bar, Ui.dp(getContext(), 1.3f),
-                        Ui.dp(getContext(), 1.3f), paint);
+                canvas.drawLine(x, cy - bh / 2, x, cy + bh / 2, paint);
             }
-            paint.setShader(null);
             if (active) postInvalidateOnAnimation();
         }
     }

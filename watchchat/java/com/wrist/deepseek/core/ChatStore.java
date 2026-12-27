@@ -49,17 +49,26 @@ public class ChatStore extends SQLiteOpenHelper {
     }
 
     public synchronized long createConversation(String title) {
-        return createConversation(title, false);
-    }
-
-    public synchronized long createConversation(String title, boolean privateSpace) {
         long now = System.currentTimeMillis();
         ContentValues v = new ContentValues();
         v.put("title", title == null || title.trim().isEmpty() ? "新对话" : title.trim());
-        v.put("is_private", privateSpace ? 1 : 0);
+        v.put("is_private", 0);
         v.put("created_at", now);
         v.put("updated_at", now);
         return getWritableDatabase().insert("conversations", null, v);
+    }
+
+    public synchronized void removePrivateConversations() {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("messages", "conversation_id IN " +
+                    "(SELECT id FROM conversations WHERE is_private=1)", null);
+            db.delete("conversations", "is_private=1", null);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 
     public synchronized boolean conversationExists(long id) {
@@ -68,18 +77,6 @@ public class ChatStore extends SQLiteOpenHelper {
                 "SELECT 1 FROM conversations WHERE id=? LIMIT 1", new String[]{String.valueOf(id)});
         try {
             return c.moveToFirst();
-        } finally {
-            c.close();
-        }
-    }
-
-    public synchronized boolean isPrivateConversation(long id) {
-        if (id <= 0) return false;
-        Cursor c = getReadableDatabase().rawQuery(
-                "SELECT is_private FROM conversations WHERE id=? LIMIT 1",
-                new String[]{String.valueOf(id)});
-        try {
-            return c.moveToFirst() && c.getInt(0) == 1;
         } finally {
             c.close();
         }
@@ -139,17 +136,11 @@ public class ChatStore extends SQLiteOpenHelper {
     }
 
     public synchronized void deleteAllConversations() {
-        deleteAllConversations(false);
-    }
-
-    public synchronized void deleteAllConversations(boolean privateSpace) {
         SQLiteDatabase db = getWritableDatabase();
-        String flag = privateSpace ? "1" : "0";
         db.beginTransaction();
         try {
-            db.delete("messages", "conversation_id IN (SELECT id FROM conversations WHERE is_private=?)",
-                    new String[]{flag});
-            db.delete("conversations", "is_private=?", new String[]{flag});
+            db.delete("messages", null, null);
+            db.delete("conversations", null, null);
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
@@ -157,17 +148,13 @@ public class ChatStore extends SQLiteOpenHelper {
     }
 
     public synchronized List<Conversation> listConversations() {
-        return listConversations(false);
-    }
-
-    public synchronized List<Conversation> listConversations(boolean privateSpace) {
         List<Conversation> out = new ArrayList<>();
         Cursor c = getReadableDatabase().rawQuery(
                 "SELECT c.id,c.title,c.created_at,c.updated_at," +
                         "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id=c.id)," +
                         "(SELECT content FROM messages m WHERE m.conversation_id=c.id ORDER BY m.id DESC LIMIT 1) " +
-                        "FROM conversations c WHERE c.is_private=? ORDER BY c.updated_at DESC",
-                new String[]{privateSpace ? "1" : "0"});
+                        "FROM conversations c ORDER BY c.updated_at DESC",
+                null);
         try {
             while (c.moveToNext()) {
                 Conversation cv = new Conversation();
@@ -177,7 +164,6 @@ public class ChatStore extends SQLiteOpenHelper {
                 cv.updatedAt = c.getLong(3);
                 cv.messageCount = c.getInt(4);
                 cv.preview = c.isNull(5) ? "" : c.getString(5);
-                cv.isPrivate = privateSpace;
                 out.add(cv);
             }
         } finally {
@@ -188,16 +174,15 @@ public class ChatStore extends SQLiteOpenHelper {
 
     public synchronized Conversation getConversation(long id) {
         Cursor c = getReadableDatabase().rawQuery(
-                "SELECT id,title,is_private,created_at,updated_at FROM conversations WHERE id=?",
+                "SELECT id,title,created_at,updated_at FROM conversations WHERE id=?",
                 new String[]{String.valueOf(id)});
         try {
             if (c.moveToFirst()) {
                 Conversation cv = new Conversation();
                 cv.id = c.getLong(0);
                 cv.title = c.getString(1);
-                cv.isPrivate = c.getInt(2) == 1;
-                cv.createdAt = c.getLong(3);
-                cv.updatedAt = c.getLong(4);
+                cv.createdAt = c.getLong(2);
+                cv.updatedAt = c.getLong(3);
                 return cv;
             }
         } finally {
@@ -266,13 +251,8 @@ public class ChatStore extends SQLiteOpenHelper {
     }
 
     public synchronized long latestConversationId() {
-        return latestConversationId(false);
-    }
-
-    public synchronized long latestConversationId(boolean privateSpace) {
         Cursor c = getReadableDatabase().rawQuery(
-                "SELECT id FROM conversations WHERE is_private=? ORDER BY updated_at DESC LIMIT 1",
-                new String[]{privateSpace ? "1" : "0"});
+                "SELECT id FROM conversations ORDER BY updated_at DESC LIMIT 1", null);
         try {
             return c.moveToFirst() ? c.getLong(0) : 0;
         } finally {

@@ -3,12 +3,8 @@ package com.wrist.deepseek.ui;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.os.SystemClock;
 import android.view.View;
 
@@ -75,36 +71,26 @@ public class VoiceOrbView extends View {
         float base = Math.min(w, h) * 0.235f;
         float t = now / 1000f;
 
-        // Ambient glow.
-        paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new RadialGradient(cx, cy, base * 1.9f,
-                new int[]{0x664D6BFE, 0x224D6BFE, 0x00000000},
-                new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
-        canvas.drawCircle(cx, cy, base * 1.9f, paint);
-        paint.setShader(null);
-
         // Breathing rings.
         if (state == RECORDING) {
             for (int i = 0; i < 3; i++) {
                 float phase = (t * 0.42f + i / 3f) % 1f;
                 float r = base * (1.0f + phase * 0.72f + displayLevel * 0.11f);
                 int alpha = (int) ((1f - phase) * (46 + displayLevel * 40));
-                stroke.setColor(Color.argb(alpha, 120, 145, 255));
+                stroke.setColor(Color.argb(alpha, 220, 220, 220));
                 stroke.setStrokeWidth(Ui.dp(getContext(), 1.1f));
                 canvas.drawCircle(cx, cy, r, stroke);
             }
         }
 
-        // Orb.
+        // Thin outline keeps the voice control consistent with the line-only UI.
         float orb = base * (1f + displayLevel * 0.095f);
-        paint.setShader(new LinearGradient(cx - orb, cy - orb, cx + orb, cy + orb,
-                new int[]{0xFF7E94FF, 0xFF4D6BFE, 0xFF3047CE},
-                new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP));
-        canvas.drawCircle(cx, cy, orb, paint);
-        paint.setShader(null);
+        stroke.setColor(state == ERROR ? Ui.ERROR : Ui.TEXT);
+        stroke.setStrokeWidth(Ui.dp(getContext(), 1.4f));
+        canvas.drawCircle(cx, cy, orb, stroke);
 
         if (state == THINKING) {
-            stroke.setColor(0xFFDCE3FF);
+            stroke.setColor(Ui.TEXT);
             stroke.setStrokeWidth(Ui.dp(getContext(), 2.2f));
             RectF arc = new RectF(cx - orb - Ui.dp(getContext(), 5), cy - orb - Ui.dp(getContext(), 5),
                     cx + orb + Ui.dp(getContext(), 5), cy + orb + Ui.dp(getContext(), 5));
@@ -138,16 +124,17 @@ public class VoiceOrbView extends View {
         float right = w * 0.83f;
         int count = 24;
         float gap = (right - left) / (count - 1);
-        paint.setStyle(Paint.Style.FILL);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(Ui.dp(getContext(), 1.3f));
+        paint.setColor(Ui.MUTED);
         for (int i = 0; i < count; i++) {
             float v = 0.10f + 0.12f * (float) Math.abs(Math.sin(t * 2.2f + i * 0.55f));
             int idx = history.size() - count + i;
             if (idx >= 0) v = Math.max(v, history.get(idx));
             float bh = Ui.dp(getContext(), 2.2f) + v * Ui.dp(getContext(), 15f);
-            paint.setColor(i % 3 == 0 ? 0xFF9FB0FF : 0xFF5F79F5);
-            RectF bar = new RectF(left + i * gap - Ui.dp(getContext(), 1.1f), cy - bh / 2,
-                    left + i * gap + Ui.dp(getContext(), 1.1f), cy + bh / 2);
-            canvas.drawRoundRect(bar, Ui.dp(getContext(), 1.2f), Ui.dp(getContext(), 1.2f), paint);
+            float x = left + i * gap;
+            canvas.drawLine(x, cy - bh / 2, x, cy + bh / 2, paint);
         }
     }
 }

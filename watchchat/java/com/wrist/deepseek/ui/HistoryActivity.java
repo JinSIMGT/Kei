@@ -31,7 +31,6 @@ public class HistoryActivity extends ScaledActivity {
     private LinearLayout emptyView;
     private View clearAll;
     private long currentId;
-    private boolean privateMode;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,7 +39,6 @@ public class HistoryActivity extends ScaledActivity {
         store = app.store;
         settings = app.settings;
         currentId = getIntent().getLongExtra("current_id", 0);
-        privateMode = getIntent().getBooleanExtra("privacy", false);
         setupWindow();
         buildUi();
         rebuild();
@@ -77,16 +75,16 @@ public class HistoryActivity extends ScaledActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 45)));
 
         IconView back = new IconView(this, IconView.BACK, Ui.TEXT, 34);
-        back.setBackground(Ui.ripple(0x1FFFFFFF, 17, this));
+        back.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
         back.setOnClickListener(v -> finish());
         bar.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
-        TextView title = Ui.mediumText(this, privateMode ? "隐私对话" : "对话", 16, Ui.TEXT);
+        TextView title = Ui.mediumText(this, "对话", 16, Ui.TEXT);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         tlp.leftMargin = Ui.dp(this, 6);
         bar.addView(title, tlp);
         IconView plus = new IconView(this, IconView.PLUS, Ui.TEXT, 34);
-        plus.setBackground(Ui.ripple(0x1FFFFFFF, 17, this));
+        plus.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
         plus.setOnClickListener(v -> {
             Intent data = new Intent();
             data.putExtra("conversation_id", 0L);
@@ -119,7 +117,7 @@ public class HistoryActivity extends ScaledActivity {
     private void rebuild() {
         if (list == null) return;
         list.removeAllViews();
-        List<Conversation> conversations = store.listConversations(privateMode);
+        List<Conversation> conversations = store.listConversations();
         if (conversations.isEmpty()) {
             LinearLayout empty = new LinearLayout(this);
             empty.setOrientation(LinearLayout.VERTICAL);
@@ -127,12 +125,12 @@ public class HistoryActivity extends ScaledActivity {
             empty.setPadding(0, Ui.dp(this, 70), 0, 0);
             IconView icon = new IconView(this, IconView.HISTORY, Ui.DIM, 40);
             empty.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-            TextView t = Ui.mediumText(this, privateMode ? "还没有隐私对话" : "还没有对话", 15, Ui.MUTED);
+            TextView t = Ui.mediumText(this, "还没有对话", 15, Ui.MUTED);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             tlp.topMargin = Ui.dp(this, 10);
             empty.addView(t, tlp);
-            TextView s = Ui.text(this, privateMode ? "这里的记录只在隐私空间显示" : "回到聊天，说点什么吧", 11, Ui.DIM);
+            TextView s = Ui.text(this, "回到聊天，说点什么吧", 11, Ui.DIM);
             LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             slp.topMargin = Ui.dp(this, 5);
@@ -145,11 +143,11 @@ public class HistoryActivity extends ScaledActivity {
             list.addView(buildRow(c));
         }
         clearAll = new TextView(this);
-        ((TextView) clearAll).setText(privateMode ? "清空隐私对话" : "清空全部对话");
+        ((TextView) clearAll).setText("清空全部对话");
         ((TextView) clearAll).setTextSize(12);
         ((TextView) clearAll).setTextColor(Ui.ERROR);
         ((TextView) clearAll).setGravity(Gravity.CENTER);
-        ((TextView) clearAll).setBackground(Ui.ripple(0x22FF7373, 14, this));
+        ((TextView) clearAll).setBackground(Ui.ripple(0x22FF7373, Ui.CONTROL_RADIUS, this));
         ((TextView) clearAll).setClickable(true);
         ((TextView) clearAll).setOnClickListener(v -> clearAll());
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
@@ -162,11 +160,11 @@ public class HistoryActivity extends ScaledActivity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.VERTICAL);
         row.setPadding(Ui.dp(this, 12), Ui.dp(this, 9), Ui.dp(this, 10), Ui.dp(this, 9));
-        GradientDrawable bg = Ui.roundStroke(0xFF15151B, 15,
-                c.id == currentId ? 0xFF3D56D8 : Ui.BORDER, c.id == currentId ? 1.2f : 1, this);
+        GradientDrawable bg = Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS,
+                c.id == currentId ? Ui.TEXT : Ui.BORDER, c.id == currentId ? 1.2f : 1, this);
         row.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x20FFFFFF), bg,
-                Ui.round(Color.WHITE, 15, this)));
+                Ui.round(Color.WHITE, Ui.CONTROL_RADIUS, this)));
         row.setClickable(true);
         row.setOnClickListener(v -> {
             Intent data = new Intent();
@@ -236,9 +234,9 @@ public class HistoryActivity extends ScaledActivity {
     }
 
     private void clearAll() {
-        Widgets.confirm(this, privateMode ? "清空隐私对话？" : "清空全部对话？",
-                privateMode ? "隐私空间内的对话会被删除，且无法恢复。" : "所有历史记录都会被删除，且无法恢复。", "清空", () -> {
-            store.deleteAllConversations(privateMode);
+        Widgets.confirm(this, "清空全部对话？",
+                "所有历史记录都会被删除，且无法恢复。", "清空", () -> {
+            store.deleteAllConversations();
             settings.setLastConversation(0);
             Intent data = new Intent();
             data.putExtra("conversation_id", 0L);

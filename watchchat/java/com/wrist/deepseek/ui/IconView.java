@@ -183,7 +183,6 @@ public class IconView extends View {
                 line(canvas, 14, 11, 13.5f, 16);
                 break;
             case STOP:
-                p.setStyle(Paint.Style.FILL);
                 canvas.drawRoundRect(new RectF(7 * unit, 7 * unit, 17 * unit, 17 * unit),
                         2.5f * unit, 2.5f * unit, p);
                 break;
@@ -247,14 +246,13 @@ public class IconView extends View {
                 line(canvas, 14.5f, 5.5f, 18.5f, 9.5f);
                 break;
             case SPARK:
-                p.setStyle(Paint.Style.FILL);
+                p.setStyle(Paint.Style.STROKE);
                 Path star = new Path();
                 star.moveTo(12 * unit, 2 * unit);
                 star.quadTo(13.5f * unit, 9 * unit, 22 * unit, 12 * unit);
                 star.quadTo(13.5f * unit, 15 * unit, 12 * unit, 22 * unit);
                 star.quadTo(10.5f * unit, 15 * unit, 2 * unit, 12 * unit);
                 star.quadTo(10.5f * unit, 9 * unit, 12 * unit, 2 * unit);
-                star.close();
                 canvas.drawPath(star, p);
                 break;
             case ARROW_DOWN:
