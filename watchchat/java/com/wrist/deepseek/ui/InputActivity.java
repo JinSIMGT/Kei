@@ -165,15 +165,26 @@ public class InputActivity extends ScaledActivity {
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
         bottomBar.setGravity(Gravity.CENTER_VERTICAL);
         bottomBar.setBackgroundColor(Ui.SURFACE);
-        bottomBar.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
+        bottomBar.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         root.addView(bottomBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        tvInputCount = Ui.text(this, "", 12, Ui.MUTED);
+        tvInputCount = Ui.text(this, "", 13, Ui.MUTED);
         tvInputCount.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         bottomBar.addView(tvInputCount, clp);
+
+        // 发送按钮：与主界面右下角发送键同款（IconView.SEND，36x34dp，亮色底黑图标）
+        IconView send = new IconView(this, IconView.SEND, Color.BLACK, 20);
+        send.setContentDescription("发送");
+        send.setBackground(Ui.round(Ui.ACCENT, Ui.CONTROL_RADIUS, this));
+        send.setColor(Color.BLACK);
+        send.setOnClickListener(v -> confirm());
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                Ui.dp(this, 36), Ui.dp(this, 34));
+        slp.leftMargin = Ui.dp(this, 6);
+        bottomBar.addView(send, slp);
 
         updateCount();
 
