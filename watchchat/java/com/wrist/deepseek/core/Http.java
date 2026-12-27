@@ -15,7 +15,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 public class Http {
-    public static final String UA = "Kei/1.0 (Android)";
+    public static final String UA = "Kai/1.0 (Android)";
 
     public static HttpURLConnection open(String url, int connectMs, int readMs) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();

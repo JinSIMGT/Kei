@@ -239,7 +239,7 @@ public class SetupServer {
         return "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">" +
                 "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,maximum-scale=1\">" +
                 "<meta name=\"theme-color\" content=\"#08080a\">" +
-                "<title>" + esc(title) + " · Kei</title><style>" +
+                "<title>" + esc(title) + " · Kai</title><style>" +
                 "*{box-sizing:border-box}body{margin:0;background:#08080a;color:#f4f4f7;" +
                 "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans SC',sans-serif;" +
                 "line-height:1.5;padding:18px 14px 34px}.wrap{max-width:520px;margin:0 auto}" +
@@ -263,7 +263,7 @@ public class SetupServer {
                 "display:grid;place-items:center;font-size:30px;margin:14px auto}.err{color:#ff8080}" +
                 "h2,.lead,.ok{text-align:center}" +
                 "</style></head><body><div class=\"wrap\"><div class=\"brand\">" +
-                "<div class=\"logo\">◉</div><b>Kei</b></div>" +
+                "<div class=\"logo\">◉</div><b>Kai</b></div>" +
                 "<div class=\"card\">" + content + "</div></div></body></html>";
     }
 

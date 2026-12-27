@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.content.res.ColorStateList;
@@ -48,7 +47,6 @@ import com.wrist.deepseek.core.ChatStore;
 import com.wrist.deepseek.core.Conversation;
 import com.wrist.deepseek.core.DeviceContextProvider;
 import com.wrist.deepseek.core.DeepSeekClient;
-import com.wrist.deepseek.core.DeepSeekClient.ModelOption;
 import com.wrist.deepseek.core.Message;
 import com.wrist.deepseek.core.Prompts;
 import com.wrist.deepseek.core.SearchClient;
@@ -59,9 +57,7 @@ import com.wrist.deepseek.util.Haptics;
 import com.wrist.deepseek.util.Markdown;
 import com.wrist.deepseek.util.Ui;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -93,13 +89,8 @@ public class MainActivity extends ScaledActivity {
     private View titleDot;
     private TextView titleView;
     private TextView modeButton;
-    private PopupWindow modelPopup;
-    private LinearLayout modelPopupItems;
-    private ScrollView modelPopupListScroll;
+    private ModelPickerPopup modelPicker;
     private PopupWindow modePopup;
-    private TextView thinkButton;
-    private LinearLayout topLeftBox;
-    private TextView clockView;
     private TextView holdHintView;
     private IconView scrollDown;
     private boolean newChatAnimating;
@@ -132,13 +123,6 @@ public class MainActivity extends ScaledActivity {
     private boolean userTouching;
     private int dotPhase;
     private boolean destroyed;
-    private final Runnable clockTicker = new Runnable() {
-        @Override
-        public void run() {
-            updateClock();
-            if (!destroyed) App.MAIN.postDelayed(this, 15000);
-        }
-    };
     private final Runnable holdStartRunnable = () -> {
         if (!holdCandidate || streaming) return;
         holdCandidate = false;
@@ -191,6 +175,7 @@ public class MainActivity extends ScaledActivity {
         app = App.get(this);
         settings = app.settings;
         store = app.store;
+        modelPicker = new ModelPickerPopup(this, settings, this::refreshTop);
         setupWindow();
         buildUi();
         initTts();
@@ -363,7 +348,6 @@ public class MainActivity extends ScaledActivity {
 
         setContentView(root);
         root.requestApplyInsets();
-        App.MAIN.post(clockTicker);
         if (!settings.isScaleConfigured()) {
             App.MAIN.postDelayed(() -> {
                 if (!destroyed) startActivity(new android.content.Intent(this, ScaleActivity.class));
@@ -376,22 +360,6 @@ public class MainActivity extends ScaledActivity {
         }
     }
 
-    private String clockText() {
-        return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
-    }
-
-    private void updateClock() {
-        if (clockView != null) clockView.setText(clockText());
-    }
-
-    private void applyClockVisibility() {
-        boolean show = settings.isShowClock();
-        if (clockView != null) clockView.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (topLeftBox != null) {
-            topLeftBox.setGravity(show ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER);
-        }
-    }
-
     private View buildTopBar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -399,14 +367,14 @@ public class MainActivity extends ScaledActivity {
         bar.setBackgroundColor(Ui.SURFACE);
         bar.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 2), 0);
 
-        titleView = Ui.mediumText(this, "Kei", 13, Ui.TEXT);
+        titleView = Ui.mediumText(this, "Kai", 13, Ui.TEXT);
         titleView.setSingleLine(true);
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titleView.setPadding(Ui.dp(this, 4), 0, 0, 0);
         titleView.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
         titleView.setClickable(true);
         titleView.setContentDescription("选择对话模型");
-        titleView.setOnClickListener(v -> toggleModelPicker());
+        titleView.setOnClickListener(v -> modelPicker.toggle(titleView));
         bar.addView(titleView, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
@@ -452,7 +420,7 @@ public class MainActivity extends ScaledActivity {
         box.setPadding(Ui.dp(this, 18), Ui.dp(this, 10), Ui.dp(this, 18), Ui.dp(this, 8));
         box.setClickable(false);
 
-        emptyTitle = Ui.mediumText(this, "你好，我是 Kei", 20, Ui.TEXT);
+        emptyTitle = Ui.mediumText(this, "你好，我是 Kai", 20, Ui.TEXT);
         emptyTitle.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -495,18 +463,8 @@ public class MainActivity extends ScaledActivity {
         outer.setBackgroundColor(Ui.SURFACE);
         outer.setPadding(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3));
 
-        thinkButton = bottomButton(settings.isThinking() ? "深" : "快");
-        thinkButton.setOnClickListener(v -> {
-            settings.setThinking(!settings.isThinking());
-            updateComposer();
-            Ui.toast(this, settings.isThinking() ? "已开启深度思考" : "已切换快速对话");
-        });
-        LinearLayout.LayoutParams thinkLp = new LinearLayout.LayoutParams(
-                Ui.dp(this, 32), Ui.dp(this, 34));
-        outer.addView(thinkButton, thinkLp);
-
         input = new EditText(this);
-        input.setHint("给 Kei 发消息");
+        input.setHint("给 Kai 发消息");
         input.setContentDescription("消息输入框，轻触输入文字，按住开始语音输入");
         input.setHintTextColor(Ui.DIM);
         input.setTextColor(Ui.TEXT);
@@ -636,24 +594,7 @@ public class MainActivity extends ScaledActivity {
         return outer;
     }
 
-    private TextView bottomButton(String text) {
-        TextView button = Ui.mediumText(this, text, 13, Ui.ACCENT_DARK);
-        button.setGravity(Gravity.CENTER);
-        button.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
-        button.setClickable(true);
-        button.setIncludeFontPadding(false);
-        button.setContentDescription(text);
-        return button;
-    }
-
     private void updateComposer() {
-        if (thinkButton != null) {
-            boolean thinking = settings.isThinking();
-            thinkButton.setText(thinking ? "深" : "快");
-            thinkButton.setTextColor(thinking ? Ui.TEXT : Ui.ACCENT_DARK);
-            thinkButton.setContentDescription(thinking ? "深度思考，点击切换快速对话"
-                    : "快速对话，点击切换深度思考");
-        }
         if (actionButton == null) return;
         int icon;
         if (streaming) {
@@ -735,203 +676,11 @@ public class MainActivity extends ScaledActivity {
         }
     }
 
-    private void toggleModelPicker() {
-        if (modelPopup != null && modelPopup.isShowing()) {
-            modelPopup.dismiss();
-            return;
-        }
-        showModelPicker();
-    }
-
-    private void showModelPicker() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
-        panel.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
-
-        TextView heading = Ui.mediumText(this, settings.getProviderName() + " · 选择模型", 12, Ui.MUTED);
-        heading.setMaxLines(1);
-        heading.setEllipsize(TextUtils.TruncateAt.END);
-        heading.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
-        panel.addView(heading);
-
-        modelPopupListScroll = new ScrollView(this);
-        modelPopupListScroll.setVerticalScrollBarEnabled(false);
-        modelPopupItems = new LinearLayout(this);
-        modelPopupItems.setOrientation(LinearLayout.VERTICAL);
-        modelPopupListScroll.addView(modelPopupItems);
-        panel.addView(modelPopupListScroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 42)));
-
-        addModelPopupInfo("正在拉取模型列表…");
-        LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        panel.addView(actions, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 32)));
-        addModelPopupAction(actions, "重新获取", IconView.GLOBE, this::loadPopupModels);
-        addModelPopupAction(actions, "手动输入", IconView.EDIT, () -> {
-            dismissModelPopup();
-            Widgets.showInput(this, "手动输入模型 ID", "例如 deepseek-flash",
-                    settings.getModel(), false, value -> {
-                        if (TextUtils.isEmpty(value)) return;
-                        String model = value.trim();
-                        settings.setModel(model, Settings.displayModelName(model));
-                        refreshTop();
-                    });
-        });
-
-        int screenWidth = getResources().getDisplayMetrics().widthPixels;
-        int popupWidth = Math.min(Ui.dp(this, 260), screenWidth - Ui.dp(this, 12));
-        PopupWindow popup = new PopupWindow(panel, popupWidth,
-                ViewGroup.LayoutParams.WRAP_CONTENT, true);
-        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        popup.setOutsideTouchable(true);
-        popup.setTouchable(true);
-        popup.setElevation(Ui.dp(this, 5));
-        popup.setClippingEnabled(true);
-        popup.setOnDismissListener(() -> {
-            if (modelPopup == popup) {
-                modelPopup = null;
-                modelPopupItems = null;
-                modelPopupListScroll = null;
-            }
-        });
-        modelPopup = popup;
-        popup.showAsDropDown(titleView, 0, Ui.dp(this, 2), Gravity.START);
-        loadPopupModels();
-    }
-
-    private void loadPopupModels() {
-        if (modelPopup == null || !modelPopup.isShowing() || modelPopupItems == null) return;
-        modelPopupItems.removeAllViews();
-        setModelPopupListHeightDp(42);
-        modelPopup.update();
-        if (!settings.hasApiKey()) {
-            addModelPopupInfo("请先配置当前供应商的 API Key");
-            return;
-        }
-        addModelPopupInfo("正在拉取模型列表…");
-        App.IO.execute(() -> new DeepSeekClient().fetchModels(settings, (models, error) ->
-                App.MAIN.post(() -> {
-                    if (destroyed) return;
-                    if (modelPopup == null || !modelPopup.isShowing()) {
-                        if (error != null) Ui.toast(this, "拉取模型失败：" + error);
-                        return;
-                    }
-                    modelPopupItems.removeAllViews();
-                    if (error != null) {
-                        addModelPopupInfo("拉取失败：" + error);
-                    } else if (models.isEmpty()) {
-                        addModelPopupInfo("没有可用的对话模型");
-                    } else {
-                        setModelPopupListHeightForModelCount(models.size());
-                        for (ModelOption model : models) addModelPopupModel(model);
-                    }
-                    modelPopup.update();
-                })));
-    }
-
-    private void setModelPopupListHeightForModelCount(int modelCount) {
-        int rowHeightDp = 44;
-        int maxHeightPx = Math.max(Ui.dp(this, rowHeightDp * 2),
-                (int) (getResources().getDisplayMetrics().heightPixels * 0.42f));
-        int contentHeightPx = Ui.dp(this, modelCount * rowHeightDp);
-        setModelPopupListHeightPx(Math.min(contentHeightPx, maxHeightPx));
-    }
-
-    private void setModelPopupListHeightDp(int heightDp) {
-        setModelPopupListHeightPx(Ui.dp(this, heightDp));
-    }
-
-    private void setModelPopupListHeightPx(int heightPx) {
-        if (modelPopupListScroll == null) return;
-        ViewGroup.LayoutParams params = modelPopupListScroll.getLayoutParams();
-        if (params == null) return;
-        params.height = heightPx;
-        modelPopupListScroll.setLayoutParams(params);
-    }
-
-    private void addModelPopupInfo(String text) {
-        if (modelPopupItems == null) return;
-        TextView row = Ui.text(this, text, 11, Ui.DIM);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
-        row.setMaxLines(2);
-        modelPopupItems.addView(row, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 42)));
-    }
-
-    private void addModelPopupModel(ModelOption model) {
-        String displayName = model.name.equals(model.id)
-                ? Settings.displayModelName(model.id) : model.name;
-        boolean selected = model.id.equals(settings.getModel());
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 7), 0);
-        row.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
-        row.setClickable(true);
-
-        LinearLayout labels = new LinearLayout(this);
-        labels.setOrientation(LinearLayout.VERTICAL);
-        TextView name = Ui.mediumText(this, displayName, 12, selected ? Ui.ACCENT : Ui.TEXT);
-        name.setSingleLine(true);
-        name.setEllipsize(TextUtils.TruncateAt.END);
-        labels.addView(name);
-        if (!displayName.equals(model.id)) {
-            TextView id = Ui.text(this, model.id, 9, Ui.DIM);
-            id.setSingleLine(true);
-            id.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-            labels.addView(id);
-        }
-        row.addView(labels, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (selected) {
-            IconView check = new IconView(this, IconView.CHECK, Ui.ACCENT, 16);
-            row.addView(check, new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
-        }
-        row.setOnClickListener(v -> {
-            settings.setModel(model.id, displayName);
-            refreshTop();
-            dismissModelPopup();
-            Ui.toast(this, "已切换到 " + displayName);
-        });
-        modelPopupItems.addView(row, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44)));
-    }
-
-    private void addModelPopupAction(LinearLayout container, String label, int icon, Runnable action) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 5), 0, Ui.dp(this, 4), 0);
-        row.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
-        row.setClickable(true);
-        IconView glyph = new IconView(this, icon, Ui.MUTED, 16);
-        row.addView(glyph, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
-        TextView text = Ui.text(this, label, 10, Ui.MUTED);
-        text.setSingleLine(true);
-        text.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        textLp.leftMargin = Ui.dp(this, 4);
-        row.addView(text, textLp);
-        row.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-        if (container.getChildCount() > 0) rowLp.leftMargin = Ui.dp(this, 4);
-        container.addView(row, rowLp);
-    }
-
-    private void dismissModelPopup() {
-        if (modelPopup != null) modelPopup.dismiss();
-    }
-
     private void refreshWelcome() {
         if (emptyTitle == null) return;
         boolean hasKey = settings.hasApiKey();
         if (hasKey) {
-            emptyTitle.setText("你好，我是 Kei");
+            emptyTitle.setText("你好，我是 Kai");
             emptySub.setText("今天想聊点什么？");
             emptyHint.setText("轻点麦克风 · 悄悄话也能听清");
             emptyCta.setVisibility(View.GONE);
@@ -1051,60 +800,28 @@ public class MainActivity extends ScaledActivity {
     }
 
     private void showModePicker() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
-        panel.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
-
-        TextView heading = Ui.mediumText(this, "回答模式", 11, Ui.MUTED);
-        heading.setPadding(Ui.dp(this, 9), Ui.dp(this, 4), Ui.dp(this, 9), Ui.dp(this, 4));
-        panel.addView(heading);
-
-        addModePickerItem(panel, "快速对话", !settings.isThinking(),
-                () -> setThinkingMode(false));
-        addModePickerItem(panel, "深度思考", settings.isThinking(),
-                () -> setThinkingMode(true));
-        addModePickerItem(panel, settings.isSearchEnabled() ? "联网搜索 · 已开" : "联网搜索 · 已关",
-                settings.isSearchEnabled(), () -> {
-                    toggleSearch();
-                    dismissModePicker();
-                });
-
-        int screenWidth = getResources().getDisplayMetrics().widthPixels;
-        int popupWidth = Math.min(Ui.dp(this, 170), screenWidth - Ui.dp(this, 12));
-        PopupWindow popup = new PopupWindow(panel, popupWidth,
-                ViewGroup.LayoutParams.WRAP_CONTENT, true);
-        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        popup.setOutsideTouchable(true);
-        popup.setTouchable(true);
-        popup.setElevation(Ui.dp(this, 5));
-        popup.setClippingEnabled(true);
-        popup.setOnDismissListener(() -> {
-            if (modePopup == popup) modePopup = null;
+        List<Widgets.Item> items = new ArrayList<>();
+        items.add(new Widgets.Item("快速对话", settings.isThinking()
+                ? IconView.SPARK : IconView.CHECK,
+                settings.isThinking() ? Ui.TEXT : Ui.ACCENT, false));
+        items.add(new Widgets.Item("深度思考", settings.isThinking()
+                ? IconView.CHECK : IconView.SPARK,
+                settings.isThinking() ? Ui.ACCENT : Ui.TEXT, false));
+        items.add(new Widgets.Item(settings.isSearchEnabled()
+                ? "联网搜索 · 已开" : "联网搜索 · 已关",
+                settings.isSearchEnabled() ? IconView.CHECK : IconView.GLOBE,
+                settings.isSearchEnabled() ? Ui.ACCENT : Ui.TEXT, false));
+        PopupWindow popup = Widgets.showMenu(this, modeButton, "回答模式", items, 170, index -> {
+            if (index == 0) setThinkingMode(false);
+            else if (index == 1) setThinkingMode(true);
+            else toggleSearch();
         });
         modePopup = popup;
-        popup.showAsDropDown(modeButton, 0, Ui.dp(this, 2), Gravity.CENTER);
-    }
-
-    private void addModePickerItem(LinearLayout panel, String label, boolean selected, Runnable action) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 7), 0);
-        row.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
-        row.setClickable(true);
-        TextView text = Ui.mediumText(this, label, 11, selected ? Ui.ACCENT : Ui.TEXT);
-        text.setSingleLine(true);
-        text.setEllipsize(TextUtils.TruncateAt.END);
-        row.addView(text, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (selected) {
-            row.addView(new IconView(this, IconView.CHECK, Ui.ACCENT, 16),
-                    new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
+        if (popup != null) {
+            popup.setOnDismissListener(() -> {
+                if (modePopup == popup) modePopup = null;
+            });
         }
-        row.setOnClickListener(v -> action.run());
-        panel.addView(row, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 38)));
     }
 
     private void setThinkingMode(boolean thinking) {
@@ -1114,16 +831,11 @@ public class MainActivity extends ScaledActivity {
             updateComposer();
             Ui.toast(this, thinking ? "下一条将使用深度思考" : "已切换到快速对话");
         }
-        dismissModePicker();
-    }
-
-    private void dismissModePicker() {
-        if (modePopup != null) modePopup.dismiss();
     }
 
     private void sendMessage(String forced) {
         if (!settings.hasApiKey()) {
-            promptDeepSeekKey();
+            promptDeepSeekKey(actionButton);
             return;
         }
         if (streaming) {
@@ -1157,7 +869,7 @@ public class MainActivity extends ScaledActivity {
     private void generateAssistant() {
         if (streaming) return;
         if (!settings.hasApiKey()) {
-            promptDeepSeekKey();
+            promptDeepSeekKey(actionButton);
             return;
         }
         if (conversationId <= 0) return;
@@ -1486,7 +1198,7 @@ public class MainActivity extends ScaledActivity {
             items.add(new Widgets.Item("编辑重发", IconView.EDIT));
         }
         items.add(new Widgets.Item("删除", IconView.TRASH, Ui.ERROR, true));
-        Widgets.showSheet(this, null, items, index -> {
+        Widgets.showMenu(this, target, null, items, index -> {
             String action = items.get(index).label;
             if ("自由复制".equals(action)) {
                 holder.enableFreeCopy(target);
@@ -1505,7 +1217,7 @@ public class MainActivity extends ScaledActivity {
         });
     }
 
-    private void showSources(List<SearchResult> sources) {
+    private void showSources(View anchor, List<SearchResult> sources) {
         if (sources == null || sources.isEmpty()) return;
         List<Widgets.Item> items = new ArrayList<>();
         for (int i = 0; i < sources.size(); i++) {
@@ -1513,17 +1225,17 @@ public class MainActivity extends ScaledActivity {
             String label = (i + 1) + ". " + Ui.oneLine(r.title, 24);
             items.add(new Widgets.Item(label, IconView.GLOBE));
         }
-        Widgets.showSheet(this, "来源 · 点击复制链接", items, index -> {
+        Widgets.showMenu(this, anchor, "来源 · 点击复制链接", items, index -> {
             SearchResult r = sources.get(index);
             Ui.copy(this, TextUtils.isEmpty(r.url) ? r.title : r.url);
         });
     }
 
-    private void promptDeepSeekKey() {
+    private void promptDeepSeekKey(View anchor) {
         List<Widgets.Item> items = new ArrayList<>();
         items.add(new Widgets.Item("填写 API Key", IconView.EDIT));
         items.add(new Widgets.Item("用手机配置", IconView.PHONE));
-        Widgets.showSheet(this, "先连接 AI", items, index -> {
+        Widgets.showMenu(this, anchor, "先连接 AI", items, index -> {
             if (index == 0) openSettings("deepseek");
             else openSettings("phone");
         });
@@ -1531,11 +1243,11 @@ public class MainActivity extends ScaledActivity {
 
     private void startVoiceFlow() {
         if (!settings.hasApiKey()) {
-            promptDeepSeekKey();
+            promptDeepSeekKey(actionButton);
             return;
         }
         if (!hasAsrCredentials()) {
-            promptAsrSetup();
+            promptAsrSetup(actionButton);
             return;
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -1552,11 +1264,11 @@ public class MainActivity extends ScaledActivity {
             return;
         }
         if (!settings.hasApiKey()) {
-            promptDeepSeekKey();
+            promptDeepSeekKey(actionButton);
             return;
         }
         if (!hasAsrCredentials()) {
-            promptAsrSetup();
+            promptAsrSetup(actionButton);
             return;
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -1567,11 +1279,12 @@ public class MainActivity extends ScaledActivity {
         startVoiceRecording(true, true);
     }
 
-    private void promptAsrSetup() {
+    private void promptAsrSetup(View anchor) {
         List<Widgets.Item> items = new ArrayList<>();
         items.add(new Widgets.Item("填写语音识别 Key", IconView.EDIT));
         items.add(new Widgets.Item("用手机配置", IconView.PHONE));
-        Widgets.showSheet(this, "语音识别还未配置", items, index -> openSettings("asr"));
+        Widgets.showMenu(this, anchor, "语音识别还未配置", items,
+                index -> openSettings("asr"));
     }
 
     private void startVoiceRecording(boolean autoSend, boolean holdUi) {
@@ -1853,7 +1566,6 @@ public class MainActivity extends ScaledActivity {
             refreshWelcome();
             refreshTop();
             updateComposer();
-            applyClockVisibility();
             showHoldHintOnce();
         }
     }
@@ -1861,7 +1573,6 @@ public class MainActivity extends ScaledActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        applyClockVisibility();
         if (!streaming && conversationId > 0
                 && !store.conversationExists(conversationId)) {
             startEmptySpace();
@@ -1895,7 +1606,6 @@ public class MainActivity extends ScaledActivity {
         App.MAIN.removeCallbacks(dotsTicker);
         App.MAIN.removeCallbacks(streamRender);
         App.MAIN.removeCallbacks(holdStartRunnable);
-        App.MAIN.removeCallbacks(clockTicker);
         if (activeClient != null) activeClient.cancel();
         if (recorder != null) recorder.release();
         if (tts != null) {
@@ -2166,7 +1876,7 @@ public class MainActivity extends ScaledActivity {
                 sourcesLine.setVisibility(View.VISIBLE);
                 sourcesLine.setTextColor(Ui.BLUE_LIGHT);
                 sourcesLine.setText("来源 · " + sources.size() + " 个网页");
-                sourcesLine.setOnClickListener(v -> showSources(sources));
+                sourcesLine.setOnClickListener(v -> showSources(v, sources));
             } else if (!TextUtils.isEmpty(m.searchNote)) {
                 sourcesLine.setVisibility(View.VISIBLE);
                 sourcesLine.setTextColor(Ui.DIM);

@@ -1,6 +1,6 @@
-# Kei
+# Kai
 
-Kei 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端：极简深色 UI、流式对话、深度思考、联网搜索、历史记录，以及为手表麦克风优化的语音输入。
+Kai 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端：极简深色 UI、流式对话、深度思考、联网搜索、历史记录，以及为手表麦克风优化的语音输入。
 
 已在 **OPPO OWW221（Android 11，armeabi-v7a，378×496）** 真机验证。
 
@@ -10,7 +10,7 @@ Kei 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端
 
 - 流式聊天、深度思考、Markdown 渲染
 - 多供应商配置档案：可保存多个 DeepSeek、OpenAI、硅基流动、Moonshot、OpenRouter 或自定义 OpenAI-compatible 配置，并一键切换；每个档案独立保存名称、Key、接口地址和模型
-- 点击聊天页顶部模型名称可展开模型列表并快速切换；设置中也可从当前服务商 `/models` 接口拉取模型或手动输入，顶部优先显示服务商返回的展示名称
+- 各页面顶部的模型名称均可展开统一模型列表并快速切换；菜单按屏幕中线调整弹出方向，支持远端拉取与手动输入
 - LaTeX 数学公式：常见分数、根号、上下标、矩阵、分段函数和多行对齐公式，块级公式居中
 - 设置 → 帮助与诊断 → LaTeX 诊断：记录 AI 输出中尚未支持的命令和出现次数，可复制、清空
 - 智能联网搜索：先由当前聊天模型判断是否需要实时资料并改写搜索词，再调用 DeepSeek Search API；判断为无需搜索时直接回答，来源编号以小号下标显示
@@ -21,7 +21,7 @@ Kei 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端
 - 5 分钟长录音，SenseVoice / TeleSpeechASR / 自定义 ASR
 - 首次启动界面缩放适配（50%–130%），适配不同分辨率手表
 - 首次启动使用教程，可从设置再次打开
-- 外观与交互：左上角时间显示开关、界面缩放
+- 外观与交互：界面缩放
 - 按需设备上下文：模型可查询当前本地时间、时区和系统缓存的最近位置；不持续跟踪或主动开启 GPS
 - 手机网页辅助配置 API Key
 - 实验性本机 ADB Agent：手表自身连接无线 ADB，AI 可调用 `adb shell` 命令；不需要电脑或手机桥接
@@ -66,15 +66,17 @@ docs/                 README 截图
 bash watchchat/build.sh
 ```
 
-产物：`watchchat/build/Kei-v1.8.2-special.apk`
+产物：`watchchat/build/Kai-v1.8.3-special.apk`
 
 如果没有该目录，请按 `watchchat/build.sh` 顶部的变量准备工具链，或修改路径。
 
 ## 安装
 
 ```bash
-adb install -r out/Kei-v1.8.2-special.apk
+adb install out/Kai-v1.8.3-special.apk
 ```
+
+新版 applicationId 为 `com.jinsimigt.kei`，与旧版不同；Android 会将它作为独立应用安装，旧版应用数据不会自动迁移。
 
 ## 配置
 

@@ -18,6 +18,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -57,6 +58,98 @@ public final class Widgets {
     }
 
     private Widgets() {
+    }
+
+    public static PopupWindow showMenu(Activity a, View anchor, String title,
+                                       List<Item> items, OnItem callback) {
+        return showMenu(a, anchor, title, items, 260, callback);
+    }
+
+    public static PopupWindow showMenu(Activity a, View anchor, String title,
+                                       List<Item> items, int maxWidthDp, OnItem callback) {
+        if (anchor == null) throw new IllegalArgumentException("Menu anchor is required");
+        if (items.isEmpty() || anchor.getWindowToken() == null) return null;
+
+        int screenWidth = a.getResources().getDisplayMetrics().widthPixels;
+        int popupWidth = Math.min(Ui.dp(a, maxWidthDp), screenWidth - Ui.dp(a, 12));
+        int maxHeight = Math.max(Ui.dp(a, 44),
+                (int) (a.getResources().getDisplayMetrics().heightPixels * 0.48f));
+        int headingHeight = TextUtils.isEmpty(title) ? 0 : Ui.dp(a, 26);
+        int listHeight = Math.min(Ui.dp(a, items.size() * 44),
+                Math.max(Ui.dp(a, 44), maxHeight - headingHeight - Ui.dp(a, 8)));
+
+        LinearLayout panel = new LinearLayout(a);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4), Ui.dp(a, 4));
+        panel.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, a));
+        PopupWindow popup = new PopupWindow(panel, popupWidth,
+                ViewGroup.LayoutParams.WRAP_CONTENT, true);
+
+        if (!TextUtils.isEmpty(title)) {
+            TextView heading = Ui.mediumText(a, title, 11, Ui.MUTED);
+            heading.setMaxLines(1);
+            heading.setEllipsize(TextUtils.TruncateAt.END);
+            heading.setPadding(Ui.dp(a, 9), Ui.dp(a, 4), Ui.dp(a, 9), Ui.dp(a, 4));
+            panel.addView(heading, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, headingHeight));
+        }
+
+        ScrollView scroll = new ScrollView(a);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list);
+        for (int i = 0; i < items.size(); i++) {
+            final int index = i;
+            Item item = items.get(i);
+            LinearLayout row = new LinearLayout(a);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(a, 9), 0, Ui.dp(a, 7), 0);
+            row.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, a));
+            row.setClickable(true);
+            IconView icon = new IconView(a, item.icon,
+                    item.danger ? Ui.ERROR : item.color == Ui.ACCENT ? Ui.ACCENT : Ui.MUTED, 20);
+            row.addView(icon);
+            TextView label = Ui.text(a, item.label, 14,
+                    item.danger ? Ui.ERROR : item.color);
+            label.setSingleLine(true);
+            label.setEllipsize(TextUtils.TruncateAt.END);
+            label.setPadding(Ui.dp(a, 11), 0, 0, 0);
+            row.addView(label, new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            row.setOnClickListener(v -> {
+                popup.dismiss();
+                callback.onItem(index);
+            });
+            list.addView(row, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, 44)));
+        }
+        panel.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, listHeight));
+
+        panel.measure(
+                View.MeasureSpec.makeMeasureSpec(popupWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST));
+        int popupHeight = panel.getMeasuredHeight();
+        popup.setWidth(popupWidth);
+        popup.setHeight(popupHeight);
+        popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        popup.setOutsideTouchable(true);
+        popup.setTouchable(true);
+        popup.setElevation(Ui.dp(a, 5));
+        popup.setClippingEnabled(true);
+
+        int[] anchorLocation = new int[2];
+        anchor.getLocationOnScreen(anchorLocation);
+        int xOffset = Math.max(-anchorLocation[0] + Ui.dp(a, 6),
+                Math.min(0, screenWidth - anchorLocation[0] - popupWidth - Ui.dp(a, 6)));
+        int screenHeight = a.getResources().getDisplayMetrics().heightPixels;
+        boolean opensDown = anchorLocation[1] + anchor.getHeight() / 2 < screenHeight / 2;
+        int yOffset = opensDown ? Ui.dp(a, 2)
+                : -popupHeight - anchor.getHeight() - Ui.dp(a, 2);
+        popup.showAsDropDown(anchor, xOffset, yOffset, Gravity.START);
+        return popup;
     }
 
     public static void showSheet(Activity a, String title, List<Item> items, OnItem callback) {

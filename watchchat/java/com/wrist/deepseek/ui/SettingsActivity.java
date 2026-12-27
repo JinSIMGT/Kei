@@ -278,12 +278,12 @@ public class SettingsActivity extends ScaledActivity {
         LinearLayout dsCard = sectionCard();
         content.addView(dsCard);
         providerProfileValue = addRow(dsCard, IconView.SPARK, "配置档案",
-                settings.getActiveProviderProfileName(), v -> chooseProviderProfile(), false);
+                settings.getActiveProviderProfileName(), v -> chooseProviderProfile(v), false);
         providerValue = addRow(dsCard, IconView.SPARK, "供应商", settings.getProviderName(),
-                v -> chooseProvider(), false);
+                v -> chooseProvider(v), false);
         dsKeyValue = addRow(dsCard, IconView.EDIT, "API Key", "未设置", v -> editApiKey(), false);
         dsBaseValue = addRow(dsCard, IconView.GLOBE, "接口地址", "", v -> editBase(), false);
-        modelValue = addRow(dsCard, IconView.SPARK, "对话模型", "", v -> chooseModel(), false);
+        modelValue = addRow(dsCard, IconView.SPARK, "对话模型", "", v -> chooseModel(v), false);
         addSwitchRow(dsCard, IconView.GLOBE, "智能联网搜索", settings.isSearchEnabled(), value -> {
             if (value && !Settings.PROVIDER_DEEPSEEK.equals(settings.getProvider())) {
                 Ui.toast(this, "联网搜索目前仅支持 DeepSeek");
@@ -305,12 +305,12 @@ public class SettingsActivity extends ScaledActivity {
         content.addView(voiceCard);
         asrKeyValue = addRow(voiceCard, IconView.EDIT, "语音识别 Key", "未设置",
                 v -> editKey(settings.isDeepSeekAsr()), false);
-        asrServiceValue = addRow(voiceCard, IconView.SPEAKER, "识别服务", "", v -> chooseAsrPreset(), false);
+        asrServiceValue = addRow(voiceCard, IconView.SPEAKER, "识别服务", "", v -> chooseAsrPreset(v), false);
         asrModelValue = addRow(voiceCard, IconView.SPEAKER, "识别模型", "", v -> {
             if (settings.isDeepSeekAsr()) {
                 Ui.toast(this, "官方 ASR 会自动识别语种，无需选择模型");
             } else {
-                chooseAsrModel();
+                chooseAsrModel(v);
             }
         }, false);
         addSwitchRow(voiceCard, IconView.MIC, "悄悄话增强", settings.isWhisperMode(), value -> {
@@ -320,7 +320,7 @@ public class SettingsActivity extends ScaledActivity {
             settings.setHoldFastVoice(value);
         }, false);
         subjectValue = addRow(voiceCard, IconView.SPARK, "学科模式",
-                Subject.label(settings.getSubjectMode()), v -> chooseSubject(), false);
+                Subject.label(settings.getSubjectMode()), v -> chooseSubject(v), false);
         addSwitchRow(voiceCard, IconView.SPARK, "结合上下文纠错", settings.isAutoCorrect(), value -> {
             settings.setAutoCorrect(value);
         }, false);
@@ -376,10 +376,6 @@ public class SettingsActivity extends ScaledActivity {
         content.addView(appearance);
         addRow(appearance, IconView.PHONE, "用手机配置", "推荐 · 不用在手表上打字",
                 v -> openPhoneSetup(), false);
-        addSwitchRow(appearance, IconView.MORE, "显示左上角时间", settings.isShowClock(), value -> {
-            settings.setShowClock(value);
-            Ui.toast(this, value ? "已显示时间" : "已关闭时间显示");
-        }, false);
         scaleValue = addRow(appearance, IconView.MORE, "界面缩放",
                 Math.round(settings.getUiScale() * 100) + "%", v -> openScaleSettings(), true);
     }
@@ -397,7 +393,7 @@ public class SettingsActivity extends ScaledActivity {
         LinearLayout diagnosticCard = sectionCard();
         content.addView(diagnosticCard);
         latexValue = addRow(diagnosticCard, IconView.SPARK, "LaTeX 诊断", "无",
-                v -> showLatexDiagnostics(), true);
+                v -> showLatexDiagnostics(v), true);
         content.addView(sectionTitle("帮助"));
         LinearLayout helpCard = sectionCard();
         content.addView(helpCard);
@@ -561,7 +557,7 @@ public class SettingsActivity extends ScaledActivity {
         return m;
     }
 
-    private void showLatexDiagnostics() {
+    private void showLatexDiagnostics(View anchor) {
         Map<String, Integer> map = MathDiagnostics.snapshot(this);
         if (map.isEmpty()) {
             Ui.toast(this, "暂无未支持的 LaTeX 命令");
@@ -577,7 +573,7 @@ public class SettingsActivity extends ScaledActivity {
         }
         items.add(new Widgets.Item("清空诊断记录", IconView.TRASH, Ui.ERROR, true));
         final int shownCount = shown;
-        Widgets.showSheet(this, "未支持的 LaTeX 命令", items, index -> {
+        Widgets.showMenu(this, anchor, "未支持的 LaTeX 命令", items, index -> {
             if (index >= shownCount) {
                 MathDiagnostics.clear(this);
                 refreshValues();
@@ -590,7 +586,7 @@ public class SettingsActivity extends ScaledActivity {
         });
     }
 
-    private void chooseSubject() {
+    private void chooseSubject(View anchor) {
         String[] modes = {Subject.AUTO, Subject.OFF, Subject.MATH, Subject.CHINESE,
                 Subject.GEOGRAPHY, Subject.OTHER};
         String current = settings.getSubjectMode();
@@ -601,20 +597,20 @@ public class SettingsActivity extends ScaledActivity {
             items.add(new Widgets.Item(label,
                     mode.equals(current) ? IconView.CHECK : IconView.SPARK));
         }
-        Widgets.showSheet(this, "语音识别学科", items, index -> {
+        Widgets.showMenu(this, anchor, "语音识别学科", items, index -> {
             settings.setSubjectMode(modes[index]);
             refreshValues();
             Ui.toast(this, "学科模式：" + Subject.label(modes[index]));
         });
     }
 
-    private void chooseAsrModel() {
+    private void chooseAsrModel(View anchor) {
         List<Widgets.Item> items = new ArrayList<>();
         items.add(new Widgets.Item("SenseVoiceSmall · 高精度", IconView.CHECK));
         items.add(new Widgets.Item("TeleSpeechASR · 推荐 · 更快", IconView.SPARK));
         items.add(new Widgets.Item("XingChenASR-V3.2-Ultra", IconView.SPARK));
         items.add(new Widgets.Item("自定义模型名", IconView.EDIT));
-        Widgets.showSheet(this, "语音识别模型", items, index -> {
+        Widgets.showMenu(this, anchor, "语音识别模型", items, index -> {
             if (index == 0) {
                 settings.setAsrModel("FunAudioLLM/SenseVoiceSmall");
                 refreshValues();
@@ -662,7 +658,7 @@ public class SettingsActivity extends ScaledActivity {
         });
     }
 
-    private void chooseProviderProfile() {
+    private void chooseProviderProfile(View anchor) {
         List<Widgets.Item> items = new ArrayList<>();
         List<Settings.ProviderProfile> profiles = settings.getProviderProfiles();
         for (Settings.ProviderProfile profile : profiles) {
@@ -673,7 +669,7 @@ public class SettingsActivity extends ScaledActivity {
         items.add(new Widgets.Item("新建配置档案", IconView.EDIT));
         items.add(new Widgets.Item("重命名当前档案", IconView.MORE));
         if (profiles.size() > 1) items.add(new Widgets.Item("删除当前档案", IconView.TRASH));
-        Widgets.showSheet(this, "选择供应商配置", items, index -> {
+        Widgets.showMenu(this, anchor, "选择供应商配置", items, index -> {
             if (index < profiles.size()) {
                 settings.switchProviderProfile(profiles.get(index).id);
                 refreshValues();
@@ -707,7 +703,7 @@ public class SettingsActivity extends ScaledActivity {
         items.add(new Widgets.Item("Moonshot", IconView.SPARK));
         items.add(new Widgets.Item("OpenRouter", IconView.SPARK));
         items.add(new Widgets.Item("自定义 OpenAI-compatible", IconView.SPARK));
-        Widgets.showSheet(this, "选择供应商类型", items, index -> {
+        Widgets.showMenu(this, providerProfileValue, "选择供应商类型", items, index -> {
             String[] providers = {
                     Settings.PROVIDER_DEEPSEEK,
                     Settings.PROVIDER_OPENAI,
@@ -744,7 +740,7 @@ public class SettingsActivity extends ScaledActivity {
                 });
     }
 
-    private void chooseProvider() {
+    private void chooseProvider(View anchor) {
         List<Widgets.Item> items = new ArrayList<>();
         items.add(new Widgets.Item("DeepSeek", settings.getProvider().equals(Settings.PROVIDER_DEEPSEEK)
                 ? IconView.CHECK : IconView.SPARK));
@@ -758,7 +754,7 @@ public class SettingsActivity extends ScaledActivity {
                 ? IconView.CHECK : IconView.SPARK));
         items.add(new Widgets.Item("自定义 OpenAI-compatible", settings.getProvider().equals(Settings.PROVIDER_CUSTOM)
                 ? IconView.CHECK : IconView.SPARK));
-        Widgets.showSheet(this, "选择模型供应商", items, index -> {
+        Widgets.showMenu(this, anchor, "选择模型供应商", items, index -> {
             String[] providers = {
                     Settings.PROVIDER_DEEPSEEK,
                     Settings.PROVIDER_OPENAI,
@@ -802,11 +798,11 @@ public class SettingsActivity extends ScaledActivity {
                 });
     }
 
-    private void chooseModel() {
+    private void chooseModel(View anchor) {
         List<Widgets.Item> items = new ArrayList<>();
         items.add(new Widgets.Item("从服务商拉取模型", IconView.GLOBE));
         items.add(new Widgets.Item("手动输入模型 ID", IconView.EDIT));
-        Widgets.showSheet(this, "对话模型 · " + settings.getModelDisplayName(), items, index -> {
+        Widgets.showMenu(this, anchor, "对话模型 · " + settings.getModelDisplayName(), items, index -> {
             if (index == 0) fetchModels();
             else editModel();
         });
@@ -852,7 +848,7 @@ public class SettingsActivity extends ScaledActivity {
         String title = models.size() >= DeepSeekClient.MAX_MODELS_TO_SHOW
                 ? "远端模型 · 前 " + DeepSeekClient.MAX_MODELS_TO_SHOW + " 项"
                 : "远端模型 · " + models.size();
-        Widgets.showSheet(this, title, items, index -> {
+        Widgets.showMenu(this, modelValue, title, items, index -> {
             if (index == models.size()) {
                 fetchModels();
             } else if (index == models.size() + 1) {
@@ -868,13 +864,13 @@ public class SettingsActivity extends ScaledActivity {
         });
     }
 
-    private void chooseAsrPreset() {
+    private void chooseAsrPreset(View anchor) {
         List<Widgets.Item> items = new ArrayList<>();
         items.add(new Widgets.Item("DeepSeek 官方 ASR · 推荐", IconView.CHECK));
         items.add(new Widgets.Item("硅基流动 · SenseVoice", IconView.SPEAKER));
         items.add(new Widgets.Item("OpenAI Whisper", IconView.SPEAKER));
         items.add(new Widgets.Item("Groq Whisper", IconView.SPEAKER));
-        Widgets.showSheet(this, "语音识别服务", items, index -> {
+        Widgets.showMenu(this, anchor, "语音识别服务", items, index -> {
             if (index == 0) settings.applyAsrPreset("deepseek");
             else if (index == 1) settings.applyAsrPreset("siliconflow");
             else if (index == 2) settings.applyAsrPreset("openai");

@@ -17,6 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.wrist.deepseek.App;
 import com.wrist.deepseek.R;
 import com.wrist.deepseek.util.Ui;
 
@@ -69,7 +70,6 @@ public class AboutActivity extends ScaledActivity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         tlp.leftMargin = Ui.dp(this, 6);
         bar.addView(title, tlp);
-
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
@@ -112,6 +112,10 @@ public class AboutActivity extends ScaledActivity {
         TextView date = Ui.text(this, "2026.10.23", 10.5f, Ui.MUTED);
         date.setPadding(0, Ui.dp(this, 3), 0, 0);
         nameBox.addView(date);
+        TextView thanks = Ui.text(this,
+                "感谢原作者 Fujoo 提供项目基础，Kai 基于原作持续迭代。", 10, Ui.MUTED);
+        thanks.setPadding(0, Ui.dp(this, 5), 0, 0);
+        nameBox.addView(thanks);
         hero.addView(nameBox);
         content.addView(hero);
 
@@ -123,15 +127,17 @@ public class AboutActivity extends ScaledActivity {
         TextView changelog = Ui.mediumText(this, "版本更新", 12, Ui.MUTED);
         content.addView(changelog);
 
-        String version = "1.8.2-special";
+        String version = "1.8.3-special";
         try {
             version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (PackageManager.NameNotFoundException ignored) {
         }
 
         addVersion("v" + version, true,
-                "默认语音识别切换为 DeepSeek 官方 ASR",
-                "自动使用 DeepSeek API Key；超过 120 秒自动分段识别");
+                "应用更名为 Kai，更新 Android applicationId",
+                "设置分类重组，模型选择和回答模式菜单优化",
+                "新增消息自由复制，可拖选片段；整条复制继续保留",
+                "扩展 LaTeX 和智能联网搜索体验，移除隐私空间");
 
         addVersion("v1.8.1-special", false,
                 "补齐 LaTeX：根号覆盖、三角形、化学箭头、可逆符号和常见上下标",

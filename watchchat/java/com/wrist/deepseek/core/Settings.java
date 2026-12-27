@@ -634,14 +634,6 @@ public class Settings {
         p.edit().putBoolean("hold_fast", value).apply();
     }
 
-    public boolean isShowClock() {
-        return p.getBoolean("show_clock", true);
-    }
-
-    public void setShowClock(boolean value) {
-        p.edit().putBoolean("show_clock", value).apply();
-    }
-
     public static final float MIN_UI_SCALE = 0.50f;
     public static final float MAX_UI_SCALE = 1.30f;
 

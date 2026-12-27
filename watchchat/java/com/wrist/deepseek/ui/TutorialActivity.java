@@ -11,6 +11,7 @@ import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.wrist.deepseek.App;
 import com.wrist.deepseek.util.Ui;
 
 /** First-run, four-step guide. Also reachable from Settings. */
@@ -37,7 +38,7 @@ public class TutorialActivity extends ScaledActivity {
             "点右上角 + 开始新对话\n顶部“历史”“设置”可查看对话或修改配置\n点顶部“模式”切换快速对话 / 深度思考",
             "在顶部“模式”菜单开启智能联网搜索\n模型判断需要实时资料时会优化搜索词并搜索\n回答会带 [1] 引用，下方可查看来源",
             "轻点输入框打字\n按住输入框说话，松手自动发送\n上滑取消\n麦克风图标点击后可录音，手动点击确认后才识别你说的话",
-            "设置 → 数据管理：清空聊天记录\n设置 → 外观与交互：显示时间、调整缩放\n设置 → 语音与回答：切换识别模型"
+            "设置 → 数据管理：清空聊天记录\n设置 → 外观与交互：调整缩放\n设置 → 语音与回答：切换识别模型"
     };
 
     @Override

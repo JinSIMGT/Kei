@@ -173,7 +173,7 @@ public class HistoryActivity extends ScaledActivity {
             finish();
         });
         row.setOnLongClickListener(v -> {
-            showActions(c);
+            showActions(v, c);
             return true;
         });
 
@@ -206,11 +206,11 @@ public class HistoryActivity extends ScaledActivity {
         return row;
     }
 
-    private void showActions(Conversation c) {
+    private void showActions(View anchor, Conversation c) {
         List<Widgets.Item> items = new ArrayList<>();
         items.add(new Widgets.Item("重命名", IconView.EDIT));
         items.add(new Widgets.Item("删除", IconView.TRASH, Ui.ERROR, true));
-        Widgets.showSheet(this, c.title, items, index -> {
+        Widgets.showMenu(this, anchor, c.title, items, index -> {
             if (index == 0) {
                 Widgets.showInput(this, "重命名对话", "输入标题", c.title, false, value -> {
                     store.renameConversation(c.id, Ui.titleFrom(value));
