@@ -8,7 +8,7 @@ Kai 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端
 
 ## 功能
 
-- 流式聊天、深度思考、Markdown 渲染
+- 流式聊天、深度思考（DeepSeek 支持 Low / High / Max 强度）、Markdown 渲染
 - 多供应商配置档案：可保存多个 DeepSeek、OpenAI、硅基流动、Moonshot、OpenRouter 或自定义 OpenAI-compatible 配置，并一键切换；每个档案独立保存名称、Key、接口地址和模型
 - 聊天页顶部可切换模型；全软件列表型菜单统一按触发位置相对屏幕中线调整弹出方向
 - LaTeX 数学公式：常见分数、根号、上下标、矩阵、分段函数和多行对齐公式，块级公式居中

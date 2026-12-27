@@ -26,6 +26,9 @@ public class Settings {
     public static final String SILICONFLOW_ASR_ENDPOINT = "https://api.siliconflow.cn/v1/audio/transcriptions";
     public static final String SILICONFLOW_ASR_MODEL = "TeleAI/TeleSpeechASR";
     private static final String OLD_DEFAULT_ASR_MODEL = "FunAudioLLM/SenseVoiceSmall";
+    public static final String THINKING_EFFORT_LOW = "low";
+    public static final String THINKING_EFFORT_HIGH = "high";
+    public static final String THINKING_EFFORT_MAX = "max";
 
     private final SharedPreferences p;
     private final SecureStore secrets;
@@ -522,6 +525,20 @@ public class Settings {
 
     public void setThinking(boolean value) {
         p.edit().putBoolean("thinking", value).apply();
+    }
+
+    public String getThinkingEffort() {
+        return normalizeThinkingEffort(s("thinking_effort", THINKING_EFFORT_HIGH));
+    }
+
+    public void setThinkingEffort(String value) {
+        p.edit().putString("thinking_effort", normalizeThinkingEffort(value)).apply();
+    }
+
+    public static String normalizeThinkingEffort(String value) {
+        if (THINKING_EFFORT_LOW.equalsIgnoreCase(value)) return THINKING_EFFORT_LOW;
+        if (THINKING_EFFORT_MAX.equalsIgnoreCase(value)) return THINKING_EFFORT_MAX;
+        return THINKING_EFFORT_HIGH;
     }
 
     public String getAsrEndpoint() {

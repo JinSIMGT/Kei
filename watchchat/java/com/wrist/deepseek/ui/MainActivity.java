@@ -807,6 +807,14 @@ public class MainActivity extends ScaledActivity {
         items.add(new Widgets.Item("深度思考", settings.isThinking()
                 ? IconView.CHECK : IconView.SPARK,
                 settings.isThinking() ? Ui.ACCENT : Ui.TEXT, false));
+        boolean hasThinkingEffort = settings.isThinking()
+                && Settings.PROVIDER_DEEPSEEK.equals(settings.getProvider());
+        if (hasThinkingEffort) {
+            items.add(new Widgets.Item("思考强度 · "
+                    + settings.getThinkingEffort().toUpperCase(java.util.Locale.ROOT),
+                    IconView.SPARK, Ui.TEXT, false));
+        }
+        int searchIndex = items.size();
         items.add(new Widgets.Item(settings.isSearchEnabled()
                 ? "联网搜索 · 已开" : "联网搜索 · 已关",
                 settings.isSearchEnabled() ? IconView.CHECK : IconView.GLOBE,
@@ -814,7 +822,8 @@ public class MainActivity extends ScaledActivity {
         PopupWindow popup = Widgets.showMenu(this, modeButton, "回答模式", items, 170, index -> {
             if (index == 0) setThinkingMode(false);
             else if (index == 1) setThinkingMode(true);
-            else toggleSearch();
+            else if (hasThinkingEffort && index == 2) showThinkingEffortPicker();
+            else if (index == searchIndex) toggleSearch();
         });
         modePopup = popup;
         if (popup != null) {
@@ -822,6 +831,25 @@ public class MainActivity extends ScaledActivity {
                 if (modePopup == popup) modePopup = null;
             });
         }
+    }
+
+    private void showThinkingEffortPicker() {
+        String[] efforts = {
+                Settings.THINKING_EFFORT_LOW,
+                Settings.THINKING_EFFORT_HIGH,
+                Settings.THINKING_EFFORT_MAX
+        };
+        String[] labels = {"Low", "High", "Max"};
+        List<Widgets.Item> items = new ArrayList<>();
+        for (int i = 0; i < efforts.length; i++) {
+            boolean selected = efforts[i].equals(settings.getThinkingEffort());
+            items.add(new Widgets.Item(labels[i], selected ? IconView.CHECK : IconView.SPARK,
+                    selected ? Ui.ACCENT : Ui.TEXT, false));
+        }
+        Widgets.showMenu(this, modeButton, "思考强度", items, 150, index -> {
+            settings.setThinkingEffort(efforts[index]);
+            Ui.toast(this, "思考强度已设为 " + labels[index]);
+        });
     }
 
     private void setThinkingMode(boolean thinking) {
@@ -983,6 +1011,7 @@ public class MainActivity extends ScaledActivity {
         List<Message> context = buildContext(a.id);
         String model = settings.getModel();
         boolean thinking = settings.isThinking();
+        String thinkingEffort = settings.getThinkingEffort();
         activeClient = new DeepSeekClient();
         final long msgId = a.id;
         final DeepSeekClient client = activeClient;
@@ -1025,6 +1054,7 @@ public class MainActivity extends ScaledActivity {
                     }
                 };
             client.streamWithLocalTools(settings, systemPrompt, context, model, thinking,
+                    thinkingEffort,
                     settings.isDeviceContextEnabled() ? new DeviceContextProvider(MainActivity.this) : null,
                     settings.isAdbAgentEnabled() ? new AdbShellClient() : null,
                     callback);

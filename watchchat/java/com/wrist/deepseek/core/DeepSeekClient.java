@@ -361,11 +361,20 @@ public class DeepSeekClient {
 
     public void stream(Settings s, String systemPrompt, List<Message> history,
                        String model, boolean thinking, StreamCallback callback) {
-        streamWithLocalTools(s, systemPrompt, history, model, thinking, null, null, callback);
+        streamWithLocalTools(s, systemPrompt, history, model, thinking,
+                Settings.THINKING_EFFORT_HIGH, null, null, callback);
     }
 
     public void streamWithLocalTools(Settings s, String systemPrompt, List<Message> history,
                                      String model, boolean thinking,
+                                     DeviceContextProvider contextProvider, AdbShellClient adb,
+                                     StreamCallback callback) {
+        streamWithLocalTools(s, systemPrompt, history, model, thinking,
+                Settings.THINKING_EFFORT_HIGH, contextProvider, adb, callback);
+    }
+
+    public void streamWithLocalTools(Settings s, String systemPrompt, List<Message> history,
+                                     String model, boolean thinking, String thinkingEffort,
                                      DeviceContextProvider contextProvider, AdbShellClient adb,
                                      StreamCallback callback) {
         cancelled = false;
@@ -428,7 +437,8 @@ public class DeepSeekClient {
                 body.put("max_tokens", 8192);
                 if (Settings.PROVIDER_DEEPSEEK.equals(s.getProvider())) {
                     body.put("thinking", new JSONObject().put("type", thinking ? "enabled" : "disabled"));
-                    if (thinking) body.put("reasoning_effort", "high");
+                    if (thinking) body.put("reasoning_effort",
+                            Settings.normalizeThinkingEffort(thinkingEffort));
                     else body.put("temperature", 1.0);
                 } else {
                     body.put("temperature", thinking ? 0.7 : 1.0);
