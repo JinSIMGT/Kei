@@ -164,7 +164,7 @@ public class InputActivity extends ScaledActivity {
             return false;
         });
 
-        // ── Bottom Bar：字数提示 | 确定 ──
+        // ── Bottom Bar：仅字数提示（输入完直接按返回键确认回传）──
         View divider = new View(this);
         divider.setBackgroundColor(Ui.BORDER);
         root.addView(divider, new LinearLayout.LayoutParams(
@@ -174,25 +174,15 @@ public class InputActivity extends ScaledActivity {
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
         bottomBar.setGravity(Gravity.CENTER_VERTICAL);
         bottomBar.setBackgroundColor(Ui.SURFACE);
-        bottomBar.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        bottomBar.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
         root.addView(bottomBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         tvInputCount = Ui.text(this, "", 10, Ui.DIM);
         tvInputCount.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bottomBar.addView(tvInputCount, clp);
-
-        TextView ok = Ui.mediumText(this, "确定", 13, Ui.TEXT);
-        ok.setGravity(Gravity.CENTER);
-        ok.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
-        ok.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
-        ok.setClickable(true);
-        ok.setContentDescription("确定");
-        ok.setOnClickListener(v -> confirm());
-        bottomBar.addView(ok, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 34)));
 
         updateCount();
 
@@ -204,8 +194,8 @@ public class InputActivity extends ScaledActivity {
         if (tvInputCount == null || etInput == null) return;
         int n = etInput.length();
         tvInputCount.setText(n > 0
-                ? "已输入 " + n + " 字 · 输完按返回键收起键盘"
-                : "输完按返回键收起键盘");
+                ? "已输入 " + n + " 字 · 按返回键确认"
+                : "输入完按返回键确认");
     }
 
     private void confirm() {
@@ -218,12 +208,12 @@ public class InputActivity extends ScaledActivity {
 
     @Override
     public void onBackPressed() {
-        // 先收起软键盘，键盘收起后再按返回才退出页面
+        // 先收起软键盘，再按一次返回即确认并回传内容
         InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (imm != null && imm.hideSoftInputFromWindow(etInput.getWindowToken(), 0)) {
             return;
         }
-        super.onBackPressed();
+        confirm();
     }
 
     @Override
