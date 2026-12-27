@@ -22,11 +22,11 @@ import com.wrist.deepseek.util.Ui;
 /**
  * 全屏输入界面：主界面点击输入框后打开，用于在手表上舒适地编辑长文本。
  *
- * 结构严格按设计：
- *   顶栏  —— 取消 | 编辑消息 | 清空
- *   中间  —— 多行可滚动 EditText，占满剩余高度
- *   底栏  —— 字数提示 | 确定
- * 配色与全应用一致（黑底 #000、细描边 #454545、5dp 圆角、13sp 正文、灰色提示）。
+ * 结构与主聊天界面保持一致：
+ *   顶栏 —— 返回 | 编辑消息 | 清空（30dp 高，11sp 文字，ripple 0x22FFFFFF）
+ *   中间 —— 多行可滚动 EditText，细描边圆角，占满剩余高度
+ *   底栏 —— 字数提示（返回键确认并回传）
+ * 配色与全应用一致（黑底 #000、细描边 #454545、5dp 圆角）。
  */
 public class InputActivity extends ScaledActivity {
     private EditText etInput;
@@ -63,39 +63,31 @@ public class InputActivity extends ScaledActivity {
             return insets;
         });
 
-        // ── Top Bar：取消 | 编辑消息 | 清空 ──
+        // ── 顶栏：返回 | 编辑消息 | 清空（与主聊天界面顶栏同款）──
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
         topBar.setBackgroundColor(Ui.SURFACE);
-        topBar.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
+        topBar.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 2), 0);
         root.addView(topBar, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 45)));
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 30)));
 
-        TextView cancel = Ui.mediumText(this, "取消", 12, Ui.TEXT);
-        cancel.setGravity(Gravity.CENTER);
-        cancel.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
-        cancel.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
-        cancel.setClickable(true);
-        cancel.setContentDescription("取消");
-        cancel.setOnClickListener(v -> {
+        TextView back = topButton("返回");
+        back.setContentDescription("返回");
+        back.setOnClickListener(v -> {
             Haptics.soft(this);
             finish();
         });
-        topBar.addView(cancel, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 34)));
+        topBar.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 26)));
 
-        TextView title = Ui.mediumText(this, "编辑消息", 16, Ui.TEXT);
-        title.setGravity(Gravity.CENTER);
+        TextView title = Ui.mediumText(this, "编辑消息", 13, Ui.TEXT);
+        title.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        tlp.leftMargin = Ui.dp(this, 4);
         topBar.addView(title, tlp);
 
-        TextView clear = Ui.mediumText(this, "清空", 12, Ui.MUTED);
-        clear.setGravity(Gravity.CENTER);
-        clear.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
-        clear.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
-        clear.setClickable(true);
+        TextView clear = topButton("清空");
         clear.setContentDescription("清空");
         clear.setOnClickListener(v -> {
             etInput.setText("");
@@ -103,13 +95,12 @@ public class InputActivity extends ScaledActivity {
             updateCount();
             Haptics.soft(this);
         });
-        topBar.addView(clear, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 34)));
+        topBar.addView(clear, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 26)));
 
         // ── 可多行、全屏编辑区 ──
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 8));
+        content.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
         root.addView(content, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
@@ -122,8 +113,8 @@ public class InputActivity extends ScaledActivity {
         etInput.setIncludeFontPadding(false);
         etInput.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS,
                 Ui.BORDER, 1, this));
-        etInput.setPadding(Ui.dp(this, 10), Ui.dp(this, 10),
-                Ui.dp(this, 10), Ui.dp(this, 10));
+        etInput.setPadding(Ui.dp(this, 8), Ui.dp(this, 8),
+                Ui.dp(this, 8), Ui.dp(this, 8));
         etInput.setGravity(Gravity.START | Gravity.TOP);
         etInput.setSingleLine(false);
         etInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
@@ -164,7 +155,7 @@ public class InputActivity extends ScaledActivity {
             return false;
         });
 
-        // ── Bottom Bar：仅字数提示（输入完直接按返回键确认回传）──
+        // ── 底栏：仅字数提示（按返回键确认并回传）──
         View divider = new View(this);
         divider.setBackgroundColor(Ui.BORDER);
         root.addView(divider, new LinearLayout.LayoutParams(
@@ -174,11 +165,11 @@ public class InputActivity extends ScaledActivity {
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
         bottomBar.setGravity(Gravity.CENTER_VERTICAL);
         bottomBar.setBackgroundColor(Ui.SURFACE);
-        bottomBar.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 6));
+        bottomBar.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
         root.addView(bottomBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        tvInputCount = Ui.text(this, "", 10, Ui.DIM);
+        tvInputCount = Ui.text(this, "", 12, Ui.MUTED);
         tvInputCount.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -188,6 +179,17 @@ public class InputActivity extends ScaledActivity {
 
         setContentView(root);
         root.requestApplyInsets();
+    }
+
+    /** 与主聊天界面顶栏按钮一致的样式：11sp 文字 + ripple。 */
+    private TextView topButton(String text) {
+        TextView button = Ui.text(this, text, 11, Ui.TEXT);
+        button.setGravity(Gravity.CENTER);
+        button.setIncludeFontPadding(false);
+        button.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
+        button.setClickable(true);
+        button.setContentDescription(text);
+        return button;
     }
 
     private void updateCount() {
