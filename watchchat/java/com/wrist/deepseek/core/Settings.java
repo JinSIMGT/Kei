@@ -664,6 +664,14 @@ public class Settings {
                 Math.min(MAX_UI_SCALE, value))).apply();
     }
 
+    public boolean isFullscreenInputEnabled() {
+        return p.getBoolean("fullscreen_input", false);
+    }
+
+    public void setFullscreenInputEnabled(boolean value) {
+        p.edit().putBoolean("fullscreen_input", value).apply();
+    }
+
     public boolean isScaleConfigured() {
         return p.getBoolean("ui_scale_configured", false)
                 || p.getBoolean("ui_scale_configured_v2", false)

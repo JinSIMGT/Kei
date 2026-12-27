@@ -67,6 +67,7 @@ public class MainActivity extends ScaledActivity {
     private static final int REQ_AUDIO = 71;
     private static final int REQ_HISTORY = 72;
     private static final int REQ_SETTINGS = 73;
+    private static final int REQ_FULLSCREEN_INPUT = 74;
     private static final int MENU_COPY_ALL = 0x4B0101;
     private static final int MENU_READ_MESSAGE = 0x4B0102;
     private static final int MENU_RETRY_MESSAGE = 0x4B0103;
@@ -566,6 +567,10 @@ public class MainActivity extends ScaledActivity {
             return false;
         });
         input.setOnClickListener(v -> {
+            if (settings.isFullscreenInputEnabled()) {
+                openFullscreenInput();
+                return;
+            }
             input.requestFocus();
             showKeyboard();
         });
@@ -1597,7 +1602,23 @@ public class MainActivity extends ScaledActivity {
             refreshTop();
             updateComposer();
             showHoldHintOnce();
+        } else if (requestCode == REQ_FULLSCREEN_INPUT && resultCode == RESULT_OK && data != null) {
+            String text = data.getStringExtra("text");
+            if (text == null) text = "";
+            input.setText(text);
+            input.setSelection(input.length());
+            settings.setDraft(text);
+            updateComposer();
         }
+    }
+
+    private void openFullscreenInput() {
+        hideHoldHint();
+        cancelHoldCandidate();
+        hideKeyboard();
+        Intent i = new Intent(this, InputActivity.class);
+        i.putExtra("text", input.getText().toString());
+        startActivityForResult(i, REQ_FULLSCREEN_INPUT);
     }
 
     @Override

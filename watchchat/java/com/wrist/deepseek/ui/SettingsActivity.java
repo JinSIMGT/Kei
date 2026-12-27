@@ -377,7 +377,12 @@ public class SettingsActivity extends ScaledActivity {
         addRow(appearance, IconView.PHONE, "用手机配置", "推荐 · 不用在手表上打字",
                 v -> openPhoneSetup(), false);
         scaleValue = addRow(appearance, IconView.MORE, "界面缩放",
-                Math.round(settings.getUiScale() * 100) + "%", v -> openScaleSettings(), true);
+                Math.round(settings.getUiScale() * 100) + "%", v -> openScaleSettings(), false);
+        addSwitchRow(appearance, IconView.EDIT, "全屏输入",
+                settings.isFullscreenInputEnabled(), value -> {
+                    settings.setFullscreenInputEnabled(value);
+                    Ui.toast(this, value ? "已开启全屏输入" : "已关闭全屏输入");
+                }, true);
     }
 
     private void buildDataPage() {
