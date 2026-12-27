@@ -98,6 +98,9 @@ public class MainActivity extends ScaledActivity {
 
     private EditText input;
     private IconView actionButton;
+    /** 全屏输入模式下的整条按钮：完全覆盖输入框，只显示已输入文字。 */
+    private LinearLayout fullscreenButton;
+    private TextView fullscreenText;
     private VoiceOverlay voice;
     private HoldVoiceOverlay holdVoice;
     private boolean holdUiMode;
@@ -581,6 +584,28 @@ public class MainActivity extends ScaledActivity {
         inputLp.rightMargin = Ui.dp(this, 3);
         outer.addView(input, inputLp);
 
+        // 全屏输入模式：整条按钮完全覆盖输入框，只读显示已输入文字，点它进入全屏编辑
+        fullscreenButton = new LinearLayout(this);
+        fullscreenButton.setOrientation(LinearLayout.HORIZONTAL);
+        fullscreenButton.setGravity(Gravity.CENTER_VERTICAL);
+        fullscreenButton.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(0x33FFFFFF),
+                Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this),
+                Ui.round(Color.WHITE, Ui.CONTROL_RADIUS, this)));
+        fullscreenButton.setClickable(true);
+        fullscreenButton.setContentDescription("编辑消息");
+        fullscreenButton.setOnClickListener(v -> openFullscreenInput());
+
+        fullscreenText = Ui.text(this, "", 13, Ui.TEXT);
+        fullscreenText.setSingleLine(true);
+        fullscreenText.setEllipsize(TextUtils.TruncateAt.END);
+        fullscreenText.setIncludeFontPadding(false);
+        fullscreenText.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        fullscreenButton.addView(fullscreenText, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        outer.addView(fullscreenButton, inputLp);
+        fullscreenButton.setVisibility(View.GONE);
+
         actionButton = new IconView(this, IconView.SEND, Ui.TEXT, 20);
         actionButton.setOnClickListener(v -> {
             if (streaming) {
@@ -601,6 +626,17 @@ public class MainActivity extends ScaledActivity {
 
     private void updateComposer() {
         if (actionButton == null) return;
+        boolean fullscreen = settings.isFullscreenInputEnabled();
+        if (fullscreenButton != null) {
+            fullscreenButton.setVisibility(fullscreen ? View.VISIBLE : View.GONE);
+        }
+        if (fullscreen) {
+            // 全屏输入模式下输入框被整条按钮完全覆盖，避免文字被点到
+            input.setVisibility(View.GONE);
+            refreshFullscreenText();
+        } else {
+            input.setVisibility(View.VISIBLE);
+        }
         int icon;
         if (streaming) {
             icon = IconView.STOP;
@@ -615,6 +651,19 @@ public class MainActivity extends ScaledActivity {
         actionButton.setIcon(icon);
         actionButton.setColor(Color.BLACK);
         actionButton.setBackground(Ui.round(Ui.ACCENT, Ui.CONTROL_RADIUS, this));
+    }
+
+    /** 同步整条按钮上的只读文字：有草稿就显示已输入内容，没有则显示占位提示。 */
+    private void refreshFullscreenText() {
+        if (fullscreenText == null) return;
+        String text = input == null ? "" : input.getText().toString();
+        if (TextUtils.isEmpty(text)) {
+            fullscreenText.setText("点这里编辑消息");
+            fullscreenText.setTextColor(Ui.DIM);
+        } else {
+            fullscreenText.setText(text.replace("\n", " "));
+            fullscreenText.setTextColor(Ui.TEXT);
+        }
     }
 
     private void toggleSearch() {
@@ -1639,6 +1688,7 @@ public class MainActivity extends ScaledActivity {
         }
         refreshWelcome();
         refreshTop();
+        updateComposer();
     }
 
     @Override
