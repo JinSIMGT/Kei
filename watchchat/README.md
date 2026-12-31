@@ -1,8 +1,6 @@
-# Kai
+# Kei
 
-Kai 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端：极简深色 UI、流式对话、深度思考、联网搜索、历史记录，以及专门针对手表麦克风优化的语音输入与上下文纠错。
-
-已在 **OPPO OWW221（Android 11，armeabi-v7a，378×496）** 真机安装验证。
+Kei 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端：极简深色 UI、流式对话、深度思考、联网搜索、历史记录，以及专门针对手表麦克风优化的语音输入与上下文纠错。
 
 ---
 
@@ -15,7 +13,7 @@ Kai 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端
 - **深度思考**：切换 thinking 模式并选择 Low / High / Max 强度，折叠显示“已深度思考 · N 秒”，点开看思考过程
 - **智能联网搜索**：聊天页顶部“模式”菜单开启后，当前聊天模型先判断问题是否需要实时资料并优化搜索词；无需搜索时直接回答，需要时再调用 DeepSeek Search API，并以小号下标显示引用编号
 - **隐私空间已移除**
-- **1.8.3 特别版**：应用更名为 Kai，applicationId 更新为 `com.jinsimigt.kei`；加入消息自由复制、精简输入栏与模式菜单
+- **1.8.3 特别版**：应用更名为 Kei，applicationId 更新为 `com.jinsimigt.kei`；加入消息自由复制、精简输入栏与模式菜单
 - **语音模型可选**：SenseVoiceSmall / TeleSpeechASR / XingChenASR-V3.2-Ultra / 自定义模型
 - **1.8.2 特别版**：默认语音识别切换为 DeepSeek 官方 ASR，使用 DeepSeek Key，超过 120 秒自动分段
 - **1.8.1 特别版**：补齐根号覆盖、三角形、化学箭头/可逆符号、上下标和常见 LaTeX 命令；设置内 LaTeX 诊断记录未知命令
@@ -46,18 +44,6 @@ Kai 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端
 
 ---
 
-## 已验证
-
-- OPPO OWW221 / Android 11 / armeabi-v7a 真机安装、启动
-- 真实 DeepSeek V4 Flash 流式回复
-- 真实深度思考回复与思考过程展开
-- 真实语音输入（用户实测可用）
-- 真实联网搜索：DeepSeek Search API + V4 回答，正文带 `[1][4]` 引用，来源列表可点击复制链接，重启后来源仍在
-- 语音识别模型切换、按住说话快速语音
-- 手机网页配置、历史记录、TTS 朗读、键盘输入
-
-> 早期测试发现 DeepSeek V4 思考流会返回 `content: null`，旧解析会拼出 `nullnull...`；当前版本已修复（`isNull` 判断），并重新真机验证。
-
 ---
 
 ## 安装
@@ -65,18 +51,18 @@ Kai 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端
 APK：
 
 ```text
-out/Kai-v1.8.3-special.apk
+out/Kei-v1.8.3-special.apk
 ```
 
 安装方式（任选）：
 
 ```bash
-adb install out/Kai-v1.8.3-special.apk
+adb install out/Kei-v1.8.3-special.apk
 ```
 
 或把手表连电脑，用“安卓手表 ADB 实用工具箱”安装 APK。
 
-安装后打开 **Kai**。
+安装后打开 **Kei**。
 
 新版 applicationId 为 `com.jinsimigt.kei`，Android 会将其作为独立应用安装；旧版应用及其本地聊天记录、设置不会自动迁移。
 
@@ -303,8 +289,8 @@ bash watchchat/build.sh
 产物：
 
 ```text
-watchchat/build/Kai-v1.8.3-special.apk
-out/Kai-v1.8.3-special.apk
+watchchat/build/Kei-v1.8.3-special.apk
+out/Kei-v1.8.3-special.apk
 ```
 
 当前 APK 使用 debug keystore 签名，适合个人侧载；如需上架应用商店，请换成正式签名。

@@ -2,10 +2,6 @@
 
 Kei 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端：极简深色 UI、流式对话、深度思考、联网搜索、历史记录，以及为手表麦克风优化的语音输入。
 
-已在 **OPPO OWW221（Android 11，armeabi-v7a，378×496）** 真机验证。
-
-![主页](docs/home-v160.png)
-
 ## 功能
 
 - 流式聊天、深度思考（DeepSeek 支持 Low / High / Max 强度）、Markdown 渲染
@@ -27,16 +23,6 @@ Kei 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端
 - 实验性本机 ADB Agent：手表自身连接无线 ADB，AI 可调用 `adb shell` 命令；不需要电脑或手机桥接
 - 本地 SQLite 历史；无统计、无广告
 
-## 截图
-
-| 菜单 | 关于 |
-| --- | --- |
-| ![菜单](docs/menu-v160.png) | ![关于](docs/about-v170.png) |
-
-![数学公式](docs/math-frac-v170.png)
-![学科模式](docs/subject-off-v180.png)
-
-
 ## 目录
 
 ```text
@@ -46,7 +32,6 @@ watchchat/            源码、资源、构建脚本
   AndroidManifest.xml
   build.sh            无 Gradle 的构建脚本
 out/                  APK
-docs/                 README 截图
 ```
 
 ## 构建
