@@ -113,7 +113,7 @@ public class AboutActivity extends ScaledActivity {
         date.setPadding(0, Ui.dp(this, 3), 0, 0);
         nameBox.addView(date);
         TextView thanks = Ui.text(this,
-                "感谢原作者 Fujoo 提供项目基础，Kai 基于原作持续迭代。", 10, Ui.MUTED);
+                "感谢原作者 Fujoo 提供项目基础，Kei 基于原作持续迭代。", 10, Ui.MUTED);
         thanks.setPadding(0, Ui.dp(this, 5), 0, 0);
         nameBox.addView(thanks);
         hero.addView(nameBox);
@@ -134,7 +134,7 @@ public class AboutActivity extends ScaledActivity {
         }
 
         addVersion("v" + version, true,
-                "应用更名为 Kai，更新 Android applicationId",
+                "应用更名为 Kei，更新 Android applicationId",
                 "设置分类重组，模型选择和回答模式菜单优化",
                 "新增消息自由复制，可拖选片段；整条复制继续保留",
                 "扩展 LaTeX 和智能联网搜索体验，移除隐私空间");

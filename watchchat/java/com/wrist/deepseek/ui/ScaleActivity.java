@@ -197,7 +197,7 @@ public class ScaleActivity extends Activity {
         TextView clock = Ui.mediumText(this, "10:08", 12, Ui.TEXT);
         top.addView(clock, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView name = Ui.mediumText(this, "Kai", 13, Ui.TEXT);
+        TextView name = Ui.mediumText(this, "Kei", 13, Ui.TEXT);
         top.addView(name);
         TextView plus = Ui.mediumText(this, "+", 20, Ui.TEXT);
         plus.setGravity(Gravity.CENTER);
@@ -207,7 +207,7 @@ public class ScaleActivity extends Activity {
         top.addView(plus, plp);
         card.addView(top);
 
-        TextView bubble = Ui.text(this, "你好，我是 Kai", 12, Ui.TEXT);
+        TextView bubble = Ui.text(this, "你好，我是 Kei", 12, Ui.TEXT);
         bubble.setGravity(Gravity.CENTER);
         bubble.setBackground(Ui.bubble(Color.BLACK, this, true));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
@@ -228,7 +228,7 @@ public class ScaleActivity extends Activity {
         card.addView(bar, blp2);
         IconView globe = new IconView(this, IconView.GLOBE, Ui.TEXT, 15);
         bar.addView(globe, new LinearLayout.LayoutParams(Ui.dp(this, 28), Ui.dp(this, 28)));
-        TextView hint = Ui.text(this, "给 Kai 发消息", 11, Ui.DIM);
+        TextView hint = Ui.text(this, "给 Kei 发消息", 11, Ui.DIM);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         hlp.leftMargin = Ui.dp(this, 7);

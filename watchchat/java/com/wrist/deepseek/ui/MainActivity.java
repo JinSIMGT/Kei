@@ -371,7 +371,7 @@ public class MainActivity extends ScaledActivity {
         bar.setBackgroundColor(Ui.SURFACE);
         bar.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 2), 0);
 
-        titleView = Ui.mediumText(this, "Kai", 13, Ui.TEXT);
+        titleView = Ui.mediumText(this, "Kei", 13, Ui.TEXT);
         titleView.setSingleLine(true);
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titleView.setPadding(Ui.dp(this, 4), 0, 0, 0);
@@ -424,7 +424,7 @@ public class MainActivity extends ScaledActivity {
         box.setPadding(Ui.dp(this, 18), Ui.dp(this, 10), Ui.dp(this, 18), Ui.dp(this, 8));
         box.setClickable(false);
 
-        emptyTitle = Ui.mediumText(this, "你好，我是 Kai", 20, Ui.TEXT);
+        emptyTitle = Ui.mediumText(this, "你好，我是 Kei", 20, Ui.TEXT);
         emptyTitle.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -468,7 +468,7 @@ public class MainActivity extends ScaledActivity {
         outer.setPadding(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3));
 
         input = new EditText(this);
-        input.setHint("给 Kai 发消息");
+        input.setHint("给 Kei 发消息");
         input.setContentDescription("消息输入框，轻触输入文字，按住开始语音输入");
         input.setHintTextColor(Ui.DIM);
         input.setTextColor(Ui.TEXT);
@@ -734,7 +734,7 @@ public class MainActivity extends ScaledActivity {
         if (emptyTitle == null) return;
         boolean hasKey = settings.hasApiKey();
         if (hasKey) {
-            emptyTitle.setText("你好，我是 Kai");
+            emptyTitle.setText("你好，我是 Kei");
             emptySub.setText("今天想聊点什么？");
             emptyHint.setText("轻点麦克风 · 悄悄话也能听清");
             emptyCta.setVisibility(View.GONE);

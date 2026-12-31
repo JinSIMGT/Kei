@@ -1,6 +1,6 @@
-# Kai
+# Kei
 
-Kai 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端：极简深色 UI、流式对话、深度思考、联网搜索、历史记录，以及为手表麦克风优化的语音输入。
+Kei 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端：极简深色 UI、流式对话、深度思考、联网搜索、历史记录，以及为手表麦克风优化的语音输入。
 
 已在 **OPPO OWW221（Android 11，armeabi-v7a，378×496）** 真机验证。
 
@@ -66,14 +66,14 @@ docs/                 README 截图
 bash watchchat/build.sh
 ```
 
-产物：`watchchat/build/Kai-v1.8.3-special.apk`
+产物：`watchchat/build/Kei-v1.8.3-special.apk`
 
 如果没有该目录，请按 `watchchat/build.sh` 顶部的变量准备工具链，或修改路径。
 
 ## 安装
 
 ```bash
-adb install out/Kai-v1.8.3-special.apk
+adb install out/Kei-v1.8.3-special.apk
 ```
 
 新版 applicationId 为 `com.jinsimigt.kei`，与旧版不同；Android 会将它作为独立应用安装，旧版应用数据不会自动迁移。

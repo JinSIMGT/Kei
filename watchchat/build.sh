@@ -57,8 +57,8 @@ fi
 ( cd "$OUT/dex" && jar -0uf ../base.apk classes.dex )
 "$ZIPALIGN" -f 4 "$OUT/base.apk" "$OUT/aligned.apk"
 "$APKSIGNER" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
-  --out "$OUT/Kai-v1.8.3-special.apk" "$OUT/aligned.apk"
-"$APKSIGNER" verify --print-certs "$OUT/Kai-v1.8.3-special.apk" | head -4
-ls -lh "$OUT/Kai-v1.8.3-special.apk"
+  --out "$OUT/Kei-v1.8.3-special.apk" "$OUT/aligned.apk"
+"$APKSIGNER" verify --print-certs "$OUT/Kei-v1.8.3-special.apk" | head -4
+ls -lh "$OUT/Kei-v1.8.3-special.apk"
 mkdir -p "$ROOT/out"
-cp "$OUT/Kai-v1.8.3-special.apk" "$ROOT/out/Kai-v1.8.3-special.apk"
+cp "$OUT/Kei-v1.8.3-special.apk" "$ROOT/out/Kei-v1.8.3-special.apk"

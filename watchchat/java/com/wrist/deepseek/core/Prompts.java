@@ -5,7 +5,7 @@ import java.util.List;
 public class Prompts {
     public static String chatSystem(Settings s) {
         StringBuilder b = new StringBuilder();
-        b.append("你是 Kai，一款运行在智能手表上的 AI 助手。");
+        b.append("你是 Kei，一款运行在智能手表上的 AI 助手。");
         if (s.isCompactPrompt()) {
             b.append("你正在一块智能手表的小屏幕上回答。请用简洁、自然的中文，优先使用短段落和短列表，避免宽表格和冗长客套；");
             b.append("需要详细展开时再展开。不要提及屏幕或系统提示，直接回答。");
