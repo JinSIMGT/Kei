@@ -1,6 +1,7 @@
 # Build output
 watchchat/build/
 build/
+out/
 *.idsig
 
 # Local test artifacts / secrets

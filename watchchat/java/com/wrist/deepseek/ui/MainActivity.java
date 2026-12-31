@@ -1388,7 +1388,7 @@ public class MainActivity extends ScaledActivity {
         } else {
             voice.show(whisper);
         }
-        recorder = new AudioRecorder(this, new AudioRecorder.Listener() {
+        recorder = new AudioRecorder(new AudioRecorder.Listener() {
             @Override
             public void onLevel(float level, long elapsedMs) {
                 App.MAIN.post(() -> {

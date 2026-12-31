@@ -1,17 +1,10 @@
 package com.wrist.deepseek.core;
 
-import android.content.Context;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
-import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * 16 kHz mono recorder with automatic gain, a gentle noise gate and a tiny
@@ -19,7 +12,6 @@ import java.util.List;
  * it is sent to ASR, which is what makes the watch microphone usable at all.
  */
 public class AudioRecorder {
-    private static final String TAG = "AudioRecorder";
     private static final int RATE = 16000;
     private static final int FRAME = 320; // 20 ms
     private static final int MAX_SECONDS = 300;
@@ -32,7 +24,6 @@ public class AudioRecorder {
         void onError(String message);
     }
 
-    private final Context context;
     private final Listener listener;
     private volatile boolean running;
     private volatile boolean stopRequested;
@@ -45,8 +36,7 @@ public class AudioRecorder {
     private boolean resultSpeech;
     private String lastError;
 
-    public AudioRecorder(Context context, Listener listener) {
-        this.context = context.getApplicationContext();
+    public AudioRecorder(Listener listener) {
         this.listener = listener;
     }
 
@@ -92,7 +82,6 @@ public class AudioRecorder {
     private void recordLoop() {
         short[] buf = new short[FRAME];
         ByteArrayOutputStream pcm = new ByteArrayOutputStream(RATE * 2 * 8);
-        List<Float> levels = new ArrayList<>();
         double noiseFloor = 60;
         boolean speech = false;
         int above = 0;
@@ -156,7 +145,6 @@ public class AudioRecorder {
                 }
 
                 float level = (float) Math.min(1.0, Math.pow(rms / 2800.0, 0.55));
-                levels.add(level);
                 if (now - lastLevelAt >= 55) {
                     lastLevelAt = now;
                     listener.onLevel(level, elapsed);
@@ -219,7 +207,6 @@ public class AudioRecorder {
         result = wav(processed);
         resultMs = duration;
         resultSpeech = hadSpeech;
-        writeDebugWav(result, levels, duration, hadSpeech, whisper, noiseFloor);
         listener.onFinished(result, resultMs, resultSpeech);
     }
 
@@ -352,28 +339,6 @@ public class AudioRecorder {
     private static void writeShort(byte[] b, int p, int v) {
         b[p] = (byte) (v & 0xff);
         b[p + 1] = (byte) ((v >> 8) & 0xff);
-    }
-
-    private void writeDebugWav(byte[] wav, List<Float> levels, long duration,
-                               boolean speech, boolean whisper, double floor) {
-        try {
-            File dir = context.getCacheDir();
-            try (FileOutputStream f = new FileOutputStream(new File(dir, "last_voice.wav"))) {
-                f.write(wav);
-            }
-            StringBuilder b = new StringBuilder();
-            b.append("duration=").append(duration).append("ms speech=").append(speech)
-                    .append(" whisper=").append(whisper).append(" floor=").append(Math.round(floor))
-                    .append(" bytes=").append(wav.length).append("\nlevels=");
-            for (int i = 0; i < levels.size(); i++) {
-                if (i % 4 == 0) b.append(String.format(java.util.Locale.US, "%.2f ", levels.get(i)));
-            }
-            try (FileOutputStream f = new FileOutputStream(new File(dir, "last_voice.txt"))) {
-                f.write(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "debug save failed", t);
-        }
     }
 
     public synchronized void stop() {
