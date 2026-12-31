@@ -284,7 +284,6 @@ bash watchchat/build.sh
 - `build/toolchain/bt34/zipalign.exe`
 - `build/toolchain/bt34/apksigner.bat`
 - `build/toolchain/r8.jar`
-- `build/debug.keystore`
 
 产物：
 
