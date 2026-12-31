@@ -43,7 +43,6 @@ out/                  APK
 - `d8` / `r8.jar`
 - `zipalign`
 - `apksigner`
-- 一个 debug keystore
 
 默认脚本期望工具链位于仓库上一级的 `build/toolchain`：
 
