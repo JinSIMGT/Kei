@@ -653,8 +653,15 @@ public class SettingsActivity extends ScaledActivity {
         String title = deepseek ? "DeepSeek API Key" : "语音识别 API Key";
         String hint = deepseek ? "sk-..." : "硅基流动 / OpenAI Key";
         Widgets.showInput(this, title, hint, "", true, value -> {
-            if (deepseek) settings.setDeepSeekKey(value);
-            else settings.setAsrKey(value);
+            if (deepseek) {
+                // 当前档案就是 DeepSeek 时必须同步写进档案，
+                // 否则 Key 只落在旧的 ds_key 字段，档案列表和聊天页都读不到。
+                if (Settings.PROVIDER_DEEPSEEK.equals(settings.getProvider())) {
+                    settings.setApiKey(value);
+                } else {
+                    settings.setDeepSeekKey(value);
+                }
+            } else settings.setAsrKey(value);
             refreshValues();
             Ui.toast(this, TextUtils.isEmpty(value) ? "已清除" : "已保存");
             if (!deepseek && !TextUtils.isEmpty(value) && "siliconflow".equals(settings.getAsrPreset())) {

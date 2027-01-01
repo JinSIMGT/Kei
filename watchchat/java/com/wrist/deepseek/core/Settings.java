@@ -366,7 +366,17 @@ public class Settings {
     }
 
     public String getApiKey() {
-        return getActiveProviderProfile().apiKey;
+        ProviderProfile active = getActiveProviderProfile();
+        if (TextUtils.isEmpty(active.apiKey) && PROVIDER_DEEPSEEK.equals(active.provider)) {
+            // 早期版本只把 Key 写进 ds_key，档案里是空的；这里回填一次，
+            // 让已经配置过的用户不用重新输入。
+            String legacy = getDeepSeekKey();
+            if (!TextUtils.isEmpty(legacy)) {
+                updateProviderProfile(active.id, null, null, null, null, legacy);
+                return legacy;
+            }
+        }
+        return active.apiKey;
     }
 
     public void setApiKey(String value) {
