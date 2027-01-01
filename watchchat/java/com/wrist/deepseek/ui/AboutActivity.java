@@ -232,7 +232,7 @@ public class AboutActivity extends ScaledActivity {
             pill.setGravity(Gravity.CENTER);
             pill.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
             pill.setTextColor(Ui.TEXT);
-            pill.setBackground(Ui.roundStroke(Color.BLACK, 7, Ui.BORDER, 1, this));
+            pill.setBackground(Ui.roundStroke(Color.BLACK, Ui.PILL_RADIUS, Ui.BORDER, 1, this));
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 17));
             plp.leftMargin = Ui.dp(this, 7);

@@ -346,14 +346,14 @@ public final class Widgets {
 
         TextView cancel = Ui.mediumText(a, "取消", 14, Ui.MUTED);
         cancel.setGravity(Gravity.CENTER);
-        cancel.setBackground(Ui.outlinedRipple(0x22FFFFFF, Ui.BORDER, 10, a));
+        cancel.setBackground(Ui.outlinedRipple(0x22FFFFFF, Ui.BORDER, Ui.CONTROL_RADIUS, a));
         cancel.setClickable(true);
         cancel.setOnClickListener(v -> d.dismiss());
         buttons.addView(cancel, new LinearLayout.LayoutParams(Ui.dp(a, 64), Ui.dp(a, 38)));
 
         TextView ok = Ui.mediumText(a, "保存", 14, Ui.BLUE_LIGHT);
         ok.setGravity(Gravity.CENTER);
-        ok.setBackground(Ui.outlinedRipple(0x22FFFFFF, Ui.BORDER, 10, a));
+        ok.setBackground(Ui.outlinedRipple(0x22FFFFFF, Ui.BORDER, Ui.CONTROL_RADIUS, a));
         ok.setClickable(true);
         ok.setOnClickListener(v -> {
             String value = input.getText().toString();
@@ -393,7 +393,7 @@ public final class Widgets {
         panel.addView(scroll, slp);
         TextView ok = Ui.mediumText(a, positive, 14, Ui.BLUE_LIGHT);
         ok.setGravity(Gravity.CENTER);
-        ok.setBackground(Ui.outlinedRipple(0x22FFFFFF, Ui.BORDER, 10, a));
+        ok.setBackground(Ui.outlinedRipple(0x22FFFFFF, Ui.BORDER, Ui.CONTROL_RADIUS, a));
         ok.setClickable(true);
         ok.setOnClickListener(v -> d.dismiss());
         LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(

@@ -23,6 +23,8 @@ import java.util.Locale;
 
 public final class Ui {
     public static final float CONTROL_RADIUS = 5f;
+    /** 小标签胶囊（约 17dp 高）专用，比控件圆角更圆一档。 */
+    public static final float PILL_RADIUS = 7f;
     public static final int BG = Color.BLACK;
     public static final int SURFACE = Color.BLACK;
     public static final int SURFACE2 = Color.BLACK;

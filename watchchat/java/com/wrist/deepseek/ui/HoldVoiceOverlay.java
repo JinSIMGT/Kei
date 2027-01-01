@@ -90,7 +90,7 @@ public class HoldVoiceOverlay extends FrameLayout {
         fastBadge = Ui.mediumText(c, "极速", 9, Ui.BLUE_LIGHT);
         fastBadge.setGravity(Gravity.CENTER);
         fastBadge.setPadding(Ui.dp(c, 6), 0, Ui.dp(c, 6), 0);
-        fastBadge.setBackground(Ui.roundStroke(Color.BLACK, 7, Ui.BORDER, 1, c));
+        fastBadge.setBackground(Ui.roundStroke(Color.BLACK, Ui.PILL_RADIUS, Ui.BORDER, 1, c));
         fastBadge.setVisibility(GONE);
         LinearLayout.LayoutParams fblp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(c, 18));
