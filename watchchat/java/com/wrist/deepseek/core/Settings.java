@@ -784,16 +784,6 @@ public class Settings {
     }
 
     /** 改接口地址意味着这套配置已不再是预设厂商，类型转为自定义。 */
-    public void setAsrEndpoint(String value) {
-        AsrProfile active = getActiveAsrProfile();
-        String next = value == null ? "" : value.trim();
-        String type = active.type;
-        if (!next.equals(active.endpoint)) {
-            type = matchPresetType(next);
-        }
-        saveAsrProfile(rebuild(active, null, type, next, active.model, active.apiKey));
-    }
-
     public String getAsrModel() {
         String v = getActiveAsrProfile().model;
         return v.isEmpty() ? asrDefaultModel(getActiveAsrProfile().type) : v;
@@ -850,14 +840,6 @@ public class Settings {
 
     public void setTtsEnabled(boolean value) {
         p.edit().putBoolean("tts", value).apply();
-    }
-
-    public boolean isHapticsEnabled() {
-        return p.getBoolean("haptics", true);
-    }
-
-    public void setHapticsEnabled(boolean value) {
-        p.edit().putBoolean("haptics", value).apply();
     }
 
     public boolean isCompactPrompt() {

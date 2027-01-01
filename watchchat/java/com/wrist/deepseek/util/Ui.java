@@ -27,14 +27,11 @@ public final class Ui {
     public static final float PILL_RADIUS = 7f;
     public static final int BG = Color.BLACK;
     public static final int SURFACE = Color.BLACK;
-    public static final int SURFACE2 = Color.BLACK;
-    public static final int SURFACE3 = Color.BLACK;
     public static final int BORDER = 0xFF454545;
     public static final int TEXT = 0xFFF4F4F7;
     public static final int MUTED = 0xFF9A9AA6;
     public static final int DIM = 0xFF6C6C78;
     public static final int ACCENT = 0xFFE6E6E6;
-    public static final int ACCENT_DARK = 0xFFBDBDBD;
     public static final int USER_BUBBLE = Color.BLACK;
     public static final int BLUE_LIGHT = 0xFFE0E0E0;
     public static final int ERROR = 0xFFFF7373;
@@ -42,7 +39,6 @@ public final class Ui {
 
     private static Typeface regular;
     private static Typeface medium;
-    private static Typeface mono;
 
     private Ui() {
     }
@@ -65,11 +61,6 @@ public final class Ui {
     public static Typeface medium() {
         if (medium == null) medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
         return medium;
-    }
-
-    public static Typeface mono() {
-        if (mono == null) mono = Typeface.MONOSPACE;
-        return mono;
     }
 
     public static GradientDrawable round(int color, float radiusDp, Context c) {
@@ -129,15 +120,6 @@ public final class Ui {
         return v;
     }
 
-    public static void setMargins(View v, int left, int top, int right, int bottom) {
-        if (v.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams) {
-            android.view.ViewGroup.MarginLayoutParams lp =
-                    (android.view.ViewGroup.MarginLayoutParams) v.getLayoutParams();
-            lp.setMargins(left, top, right, bottom);
-            v.setLayoutParams(lp);
-        }
-    }
-
     public static void toast(Context c, String message) {
         if (TextUtils.isEmpty(message)) return;
         Toast.makeText(c.getApplicationContext(), message, Toast.LENGTH_SHORT).show();
@@ -162,18 +144,6 @@ public final class Ui {
             }
         } catch (Throwable ignored) {
         }
-    }
-
-    public static String time(long ts) {
-        if (ts <= 0) return "";
-        Date d = new Date(ts);
-        Date now = new Date();
-        SimpleDateFormat sameDay = new SimpleDateFormat("HH:mm", Locale.CHINA);
-        if (d.getYear() == now.getYear() && d.getMonth() == now.getMonth()
-                && d.getDate() == now.getDate()) {
-            return sameDay.format(d);
-        }
-        return new SimpleDateFormat("M月d日", Locale.CHINA).format(d);
     }
 
     public static String relative(long ts) {
