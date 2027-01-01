@@ -134,11 +134,24 @@ public class AboutActivity extends ScaledActivity {
         }
 
         addVersion("v" + version, true,
-                "首个正式版：应用定名 Kei，applicationId 更新为 com.jinsimigt.kei",
-                "修复首次填写的 DeepSeek Key 不进入配置档案，导致仍提示未配置",
+                "首个正式版：结束 -special 特别版序列，由 v1.8.3 直接升至 v2.0.0",
+                "应用定名 Kei，applicationId 为 com.jinsimigt.kei",
+                "修复首次填写的 DeepSeek Key 只存旧字段、不进配置档案，导致保存后仍提示未配置",
+                "已受影响的旧数据自动回填，无需重新输入 Key",
                 "全屏输入页返回语义统一，编辑过程实时保存草稿",
-                "移除录音调试文件写入，精简构建产物与仓库内容",
-                "设置分类重组、模型与回答模式菜单优化，扩展 LaTeX 与联网搜索");
+                "移除录音调试文件写入，构建产物不再入库");
+
+        addVersion("v1.8.3-special", false,
+                "应用更名为 Kei，applicationId 更新为 com.jinsimigt.kei",
+                "更新启动图标，移除聊天页顶部时钟及其设置",
+                "全站浮动列表菜单样式统一，模型切换保留在聊天页顶部",
+                "新增全屏输入页（设置 → 外观与交互 → 全屏输入）",
+                "保留文字自由复制与整条复制，继续完善 LaTeX、语音与智能联网搜索");
+
+        addVersion("v1.8.2-special", false,
+                "默认语音识别切换为 DeepSeek 官方 ASR，直接复用 DeepSeek Key",
+                "录音超过 120 秒自动分段转写",
+                "聊天与设置界面收紧为紧凑布局，圆角统一，底部菜单单一化");
 
         addVersion("v1.8.1-special", false,
                 "补齐 LaTeX：根号覆盖、三角形、化学箭头、可逆符号和常见上下标",
