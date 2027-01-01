@@ -43,7 +43,7 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
   --manifest AndroidManifest.xml -R "$OUT/res.zip" --java "$OUT/gen" \
   --custom-package com.wrist.deepseek \
   --auto-add-overlay --min-sdk-version 23 --target-sdk-version 28 \
-  --version-code 12 --version-name 1.8.3-special
+  --version-code 13 --version-name 2.0.0
 find java "$OUT/gen" -name '*.java' | sort > "$OUT/sources.txt"
 javac --release 8 -encoding UTF-8 -nowarn -classpath "$ANDROID_JAR" \
   -d "$OUT/classes" @"$OUT/sources.txt"
@@ -57,8 +57,8 @@ fi
 ( cd "$OUT/dex" && jar -0uf ../base.apk classes.dex )
 "$ZIPALIGN" -f 4 "$OUT/base.apk" "$OUT/aligned.apk"
 "$APKSIGNER" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
-  --out "$OUT/Kei-v1.8.3-special.apk" "$OUT/aligned.apk"
-"$APKSIGNER" verify --print-certs "$OUT/Kei-v1.8.3-special.apk" | head -4
-ls -lh "$OUT/Kei-v1.8.3-special.apk"
+  --out "$OUT/Kei-v2.0.0.apk" "$OUT/aligned.apk"
+"$APKSIGNER" verify --print-certs "$OUT/Kei-v2.0.0.apk" | head -4
+ls -lh "$OUT/Kei-v2.0.0.apk"
 mkdir -p "$ROOT/out"
-cp "$OUT/Kei-v1.8.3-special.apk" "$ROOT/out/Kei-v1.8.3-special.apk"
+cp "$OUT/Kei-v2.0.0.apk" "$ROOT/out/Kei-v2.0.0.apk"

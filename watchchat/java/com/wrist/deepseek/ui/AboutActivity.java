@@ -127,24 +127,25 @@ public class AboutActivity extends ScaledActivity {
         TextView changelog = Ui.mediumText(this, "版本更新", 12, Ui.MUTED);
         content.addView(changelog);
 
-        String version = "1.8.3-special";
+        String version = "2.0.0";
         try {
             version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (PackageManager.NameNotFoundException ignored) {
         }
 
         addVersion("v" + version, true,
-                "应用更名为 Kei，更新 Android applicationId",
-                "设置分类重组，模型选择和回答模式菜单优化",
-                "新增消息自由复制，可拖选片段；整条复制继续保留",
-                "扩展 LaTeX 和智能联网搜索体验，移除隐私空间");
+                "首个正式版：应用定名 Kei，applicationId 更新为 com.jinsimigt.kei",
+                "修复首次填写的 DeepSeek Key 不进入配置档案，导致仍提示未配置",
+                "全屏输入页返回语义统一，编辑过程实时保存草稿",
+                "移除录音调试文件写入，精简构建产物与仓库内容",
+                "设置分类重组、模型与回答模式菜单优化，扩展 LaTeX 与联网搜索");
 
         addVersion("v1.8.1-special", false,
                 "补齐 LaTeX：根号覆盖、三角形、化学箭头、可逆符号和常见上下标",
                 "设置新增 LaTeX 诊断：记录未知命令、次数，可复制排查");
 
         addVersion("v1.8.0-special", false,
-                "特别版：新增学科模式（自动 / 关闭 / 数学 / 语文 / 地理 / 通用）",
+                "新增学科模式（自动 / 关闭 / 数学 / 语文 / 地理 / 通用）",
                 "数学口语自动转符号：二分之一、x 平方、根号、因为所以",
                 "按学科加入术语热词和 DeepSeek 纠错规则");
 

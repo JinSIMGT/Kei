@@ -11,7 +11,7 @@ Kei 是面向 **32 位 Android 智能手表** 的多供应商 AI 聊天客户端
 - 设置 → 帮助与诊断 → LaTeX 诊断：记录 AI 输出中尚未支持的命令和出现次数，可复制、清空
 - 智能联网搜索：先由当前聊天模型判断是否需要实时资料并改写搜索词，再调用 DeepSeek Search API；判断为无需搜索时直接回答，来源编号以小号下标显示
 - 语音识别默认使用 DeepSeek 官方 ASR，自动使用 DeepSeek API Key，超过 120 秒自动分段
-- 特别版学科模式：自动 / 关闭 / 数学 / 语文 / 地理 / 通用；数学口语自动转符号，按学科热词纠错
+- 学科模式：自动 / 关闭 / 数学 / 语文 / 地理 / 通用；数学口语自动转符号，按学科热词纠错
 - 联网搜索，回答带引用与来源列表
 - 按住输入框说话，松手自动发送；上滑取消
 - 5 分钟长录音，SenseVoice / TeleSpeechASR / 自定义 ASR
@@ -50,14 +50,14 @@ out/                  APK
 bash watchchat/build.sh
 ```
 
-产物：`watchchat/build/Kei-v1.8.3-special.apk`
+产物：`watchchat/build/Kei-v2.0.0.apk`
 
 如果没有该目录，请按 `watchchat/build.sh` 顶部的变量准备工具链，或修改路径。
 
 ## 安装
 
 ```bash
-adb install out/Kei-v1.8.3-special.apk
+adb install out/Kei-v2.0.0.apk
 ```
 
 新版 applicationId 为 `com.jinsimigt.kei`，与旧版不同；Android 会将它作为独立应用安装，旧版应用数据不会自动迁移。
