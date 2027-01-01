@@ -26,15 +26,14 @@ else
 fi
 R8JAR="${R8JAR:-$SIBLING_BUILD/toolchain/r8.jar}"
 DX="${DX:-/usr/lib/android-sdk/build-tools/debian/dx}"
-KS="$SIBLING_BUILD/debug.keystore"
-OUT=build
-
-mkdir -p "$SIBLING_BUILD"
+# 发布签名固定用这把 keystore；缺失时直接报错，避免悄悄生成新证书导致签名不一致
+KS="${KS:-$SIBLING_BUILD/Kai-debug.keystore}"
 if [ ! -f "$KS" ]; then
-  keytool -genkeypair -v -keystore "$KS" -storepass android -keypass android \
-    -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-    -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+  echo "找不到签名用的 keystore：$KS" >&2
+  echo "请把发布用的 Kai-debug.keystore 放到仓库上一级目录，或用 KS=/path/to/keystore 指定" >&2
+  exit 1
 fi
+OUT=build
 
 rm -rf "$OUT"
 mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
