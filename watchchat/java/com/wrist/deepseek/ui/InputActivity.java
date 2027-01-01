@@ -16,6 +16,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.wrist.deepseek.core.Settings;
 import com.wrist.deepseek.util.Haptics;
 import com.wrist.deepseek.util.Ui;
 
@@ -31,10 +32,12 @@ import com.wrist.deepseek.util.Ui;
 public class InputActivity extends ScaledActivity {
     private EditText etInput;
     private TextView tvInputCount;
+    private Settings settings;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        settings = new Settings(this);
         setupWindow();
         buildUi();
     }
@@ -74,10 +77,7 @@ public class InputActivity extends ScaledActivity {
 
         TextView back = topButton("返回");
         back.setContentDescription("返回");
-        back.setOnClickListener(v -> {
-            Haptics.soft(this);
-            finish();
-        });
+        back.setOnClickListener(v -> confirm());
         topBar.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 26)));
 
         TextView title = Ui.mediumText(this, "编辑消息", 13, Ui.TEXT);
@@ -93,6 +93,7 @@ public class InputActivity extends ScaledActivity {
             etInput.setText("");
             etInput.setSelection(0);
             updateCount();
+            persistDraft();
             Haptics.soft(this);
         });
         topBar.addView(clear, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 26)));
@@ -145,6 +146,7 @@ public class InputActivity extends ScaledActivity {
             @Override
             public void afterTextChanged(Editable s) {
                 updateCount();
+                persistDraft();
             }
         });
         etInput.setOnEditorActionListener((v, actionId, event) -> {
@@ -207,11 +209,12 @@ public class InputActivity extends ScaledActivity {
         if (tvInputCount == null || etInput == null) return;
         int n = etInput.length();
         tvInputCount.setText(n > 0
-                ? "已输入 " + n + " 字 · 按返回键确认"
-                : "输入完按返回键确认");
+                ? "已输入 " + n + " 字 · 返回即保存"
+                : "输入完点返回保存");
     }
 
     private void confirm() {
+        persistDraft();
         Intent data = new Intent();
         data.putExtra("text", etInput.getText().toString());
         setResult(RESULT_OK, data);
@@ -219,14 +222,22 @@ public class InputActivity extends ScaledActivity {
         finish();
     }
 
+    /** 编辑过程中即时保存草稿，避免进程被杀时内容丢失。 */
+    private void persistDraft() {
+        if (settings != null && etInput != null) {
+            settings.setDraft(etInput.getText().toString());
+        }
+    }
+
     @Override
     public void onBackPressed() {
-        // 先收起软键盘，再按一次返回即确认并回传内容
-        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (imm != null && imm.hideSoftInputFromWindow(etInput.getWindowToken(), 0)) {
-            return;
-        }
         confirm();
+    }
+
+    @Override
+    protected void onPause() {
+        persistDraft();
+        super.onPause();
     }
 
     @Override
