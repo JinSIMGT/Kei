@@ -25,6 +25,7 @@ import com.wrist.deepseek.core.AdbShellClient;
 import com.wrist.deepseek.core.ChatStore;
 import com.wrist.deepseek.core.DeepSeekClient;
 import com.wrist.deepseek.core.DeepSeekClient.ModelOption;
+import com.wrist.deepseek.core.Prompts;
 import com.wrist.deepseek.core.Settings;
 import com.wrist.deepseek.core.Subject;
 import com.wrist.deepseek.core.SetupServer;
@@ -546,7 +547,7 @@ public class SettingsActivity extends ScaledActivity {
         if (asrServiceValue != null) asrServiceValue.setText(asrLabel());
         if (promptValue != null) {
             String custom = settings.getCustomPrompt();
-            promptValue.setText(TextUtils.isEmpty(custom) ? "未设置" : Ui.oneLine(custom, 14));
+            promptValue.setText(TextUtils.isEmpty(custom) ? "内置默认" : Ui.oneLine(custom, 14));
             promptValue.setTextColor(TextUtils.isEmpty(custom) ? Ui.DIM : Ui.MUTED);
         }
         if (asrModelValue != null) asrModelValue.setText(modelLabel());
@@ -985,12 +986,17 @@ public class SettingsActivity extends ScaledActivity {
     }
 
     private void editCustomPrompt() {
-        Widgets.showInput(this, "自定义系统提示词",
-                "追加到默认提示词后，例如“用小学生能懂的话解释”",
-                settings.getCustomPrompt(), false, value -> {
-                    settings.setCustomPrompt(value);
+        String base = Prompts.baseSystem(settings);
+        String custom = settings.getCustomPrompt();
+        String initial = TextUtils.isEmpty(custom) ? base : custom;
+        Widgets.showInput(this, "系统提示词",
+                "上面是内置原文，可直接改写；改回原文即恢复默认",
+                initial, false, value -> {
+                    String v = value == null ? "" : value.trim();
+                    boolean backToDefault = v.isEmpty() || v.equals(base.trim());
+                    settings.setCustomPrompt(backToDefault ? "" : v);
                     refreshValues();
-                    Ui.toast(this, TextUtils.isEmpty(value) ? "已清除" : "已保存，下一条生效");
+                    Ui.toast(this, backToDefault ? "已恢复内置默认提示词" : "已保存，下一条生效");
                 });
     }
 

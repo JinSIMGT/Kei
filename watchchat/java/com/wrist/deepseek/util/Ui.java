@@ -102,6 +102,14 @@ public final class Ui {
         return new RippleDrawable(ColorStateList.valueOf(color), null, mask);
     }
 
+    /** 对话框按钮背景：常态有可见描边框，按下带水波反馈。 */
+    public static RippleDrawable outlinedRipple(int highlight, int strokeColor,
+                                                float radiusDp, Context c) {
+        return new RippleDrawable(ColorStateList.valueOf(highlight),
+                roundStroke(Color.BLACK, radiusDp, strokeColor, 1, c),
+                round(Color.WHITE, radiusDp, c));
+    }
+
     public static TextView text(Context c, CharSequence value, float sizeSp, int color) {
         TextView v = new TextView(c);
         v.setText(value);

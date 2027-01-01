@@ -3,7 +3,8 @@ package com.wrist.deepseek.core;
 import java.util.List;
 
 public class Prompts {
-    public static String chatSystem(Settings s) {
+    /** 内置提示词：不含用户自定义部分，设置页会把它作为可编辑的初始内容展示。 */
+    public static String baseSystem(Settings s) {
         StringBuilder b = new StringBuilder();
         b.append("你是 Kei，一款运行在智能手表上的 AI 助手。");
         if (s.isCompactPrompt()) {
@@ -12,11 +13,16 @@ public class Prompts {
         } else {
             b.append("请用自然、清晰的中文回答，直接、友好。");
         }
+        return b.toString();
+    }
+
+    /** 自定义内容非空时整段替换内置提示词，便于在原文基础上任意改写。 */
+    public static String chatSystem(Settings s) {
         String custom = s.getCustomPrompt();
         if (custom != null && !custom.trim().isEmpty()) {
-            b.append("\n\n用户附加要求：\n").append(custom.trim());
+            return custom.trim();
         }
-        return b.toString();
+        return baseSystem(s);
     }
 
     public static String chatSystemWithSearch(Settings s, List<SearchResult> results) {
