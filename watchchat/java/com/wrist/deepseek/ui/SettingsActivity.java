@@ -51,9 +51,11 @@ public class SettingsActivity extends ScaledActivity {
     private TextView modelValue;
     private TextView providerProfileValue;
     private TextView providerValue;
+    private TextView asrProfileValue;
     private TextView asrKeyValue;
     private TextView asrServiceValue;
     private TextView asrModelValue;
+    private TextView promptValue;
     private TextView subjectValue;
     private TextView latexValue;
     private TextView scaleValue;
@@ -226,6 +228,8 @@ public class SettingsActivity extends ScaledActivity {
         modelValue = null;
         providerProfileValue = null;
         providerValue = null;
+        asrProfileValue = null;
+        promptValue = null;
         asrKeyValue = null;
         asrServiceValue = null;
         asrModelValue = null;
@@ -303,6 +307,8 @@ public class SettingsActivity extends ScaledActivity {
         content.addView(sectionTitle("语音输入"));
         LinearLayout voiceCard = sectionCard();
         content.addView(voiceCard);
+        asrProfileValue = addRow(voiceCard, IconView.SPARK, "语音档案", "",
+                v -> chooseAsrProfile(v), false);
         asrKeyValue = addRow(voiceCard, IconView.EDIT, "语音识别 Key", "未设置",
                 v -> editKey(settings.isDeepSeekAsr()), false);
         asrServiceValue = addRow(voiceCard, IconView.SPEAKER, "识别服务", "", v -> chooseAsrPreset(v), false);
@@ -332,7 +338,9 @@ public class SettingsActivity extends ScaledActivity {
         content.addView(answerCard);
         addSwitchRow(answerCard, IconView.SPARK, "回答更简洁", settings.isCompactPrompt(), value -> {
             settings.setCompactPrompt(value);
-        }, true);
+        }, false);
+        promptValue = addRow(answerCard, IconView.EDIT, "自定义提示词", "",
+                v -> editCustomPrompt(), true);
     }
 
     private void buildDevicePage() {
@@ -534,7 +542,13 @@ public class SettingsActivity extends ScaledActivity {
                 asrKeyValue.setTextColor(settings.hasAsrKey() ? Ui.MUTED : Ui.ERROR);
             }
         }
+        if (asrProfileValue != null) asrProfileValue.setText(settings.getActiveAsrProfileName());
         if (asrServiceValue != null) asrServiceValue.setText(asrLabel());
+        if (promptValue != null) {
+            String custom = settings.getCustomPrompt();
+            promptValue.setText(TextUtils.isEmpty(custom) ? "未设置" : Ui.oneLine(custom, 14));
+            promptValue.setTextColor(TextUtils.isEmpty(custom) ? Ui.DIM : Ui.MUTED);
+        }
         if (asrModelValue != null) asrModelValue.setText(modelLabel());
         if (subjectValue != null) subjectValue.setText(Subject.label(settings.getSubjectMode()));
         if (latexValue != null) {
@@ -874,6 +888,110 @@ public class SettingsActivity extends ScaledActivity {
                 Ui.toast(this, "已切换到 " + displayName);
             }
         });
+    }
+
+    private void chooseAsrProfile(View anchor) {
+        List<Settings.AsrProfile> profiles = settings.getAsrProfiles();
+        List<Widgets.Item> items = new ArrayList<>();
+        for (Settings.AsrProfile profile : profiles) {
+            boolean active = profile.id.equals(settings.getActiveAsrProfileId());
+            String typeName = asrTypeName(profile.type);
+            String label = profile.name.equals(typeName) ? profile.name : profile.name + " · " + typeName;
+            items.add(new Widgets.Item(label, active ? IconView.CHECK : IconView.SPARK));
+        }
+        items.add(new Widgets.Item("新建语音档案", IconView.EDIT));
+        items.add(new Widgets.Item("重命名当前档案", IconView.MORE));
+        if (profiles.size() > 1) items.add(new Widgets.Item("删除当前档案", IconView.TRASH, Ui.ERROR, true));
+        Widgets.showMenu(this, anchor, "选择语音配置", items, index -> {
+            if (index < profiles.size()) {
+                settings.switchAsrProfile(profiles.get(index).id);
+                refreshValues();
+                Ui.toast(this, "已切换到 " + settings.getActiveAsrProfileName());
+                return;
+            }
+            int action = index - profiles.size();
+            if (action == 0) {
+                createAsrProfile();
+            } else if (action == 1) {
+                renameActiveAsrProfile();
+            } else {
+                deleteActiveAsrProfile();
+            }
+        });
+    }
+
+    private void createAsrProfile() {
+        Widgets.showInput(this, "新语音档案名称", "例如：硅基流动 TeleSpeech",
+                "", false, name -> {
+                    if (TextUtils.isEmpty(name)) return;
+                    showAsrTypeChoiceForNewProfile(name.trim());
+                });
+    }
+
+    private void showAsrTypeChoiceForNewProfile(final String name) {
+        List<Widgets.Item> items = new ArrayList<>();
+        items.add(new Widgets.Item("DeepSeek 官方 ASR", IconView.SPARK));
+        items.add(new Widgets.Item("硅基流动", IconView.SPARK));
+        items.add(new Widgets.Item("OpenAI Whisper", IconView.SPARK));
+        items.add(new Widgets.Item("Groq Whisper", IconView.SPARK));
+        items.add(new Widgets.Item("自定义接口", IconView.SPARK));
+        Widgets.showMenu(this, asrProfileValue, "选择识别服务", items, index -> {
+            String[] types = {
+                    Settings.ASR_DEEPSEEK,
+                    Settings.ASR_SILICONFLOW,
+                    Settings.ASR_OPENAI,
+                    Settings.ASR_GROQ,
+                    Settings.ASR_CUSTOM
+            };
+            settings.createAsrProfile(name, types[index]);
+            refreshValues();
+            Ui.toast(this, "已创建语音档案：" + name);
+            if (!Settings.ASR_DEEPSEEK.equals(types[index])) {
+                Widgets.showInfo(this, "还需要填 Key",
+                        "这套档案还没有语音识别 Key，点“语音识别 Key”填入对应厂商的 Key。", "知道了");
+            }
+        });
+    }
+
+    private void renameActiveAsrProfile() {
+        Widgets.showInput(this, "重命名语音档案", "档案名称",
+                settings.getActiveAsrProfileName(), false, name -> {
+                    if (TextUtils.isEmpty(name)) return;
+                    settings.renameAsrProfile(settings.getActiveAsrProfileId(), name.trim());
+                    refreshValues();
+                    Ui.toast(this, "已重命名");
+                });
+    }
+
+    private void deleteActiveAsrProfile() {
+        Widgets.confirm(this, "删除当前语音档案？",
+                "档案中的 Key、接口和模型设置会一起删除；至少保留一个档案。",
+                "删除", () -> {
+                    if (settings.deleteAsrProfile(settings.getActiveAsrProfileId())) {
+                        refreshValues();
+                        Ui.toast(this, "语音档案已删除");
+                    } else {
+                        Ui.toast(this, "至少要保留一个语音档案");
+                    }
+                });
+    }
+
+    private static String asrTypeName(String type) {
+        if (Settings.ASR_SILICONFLOW.equals(type)) return "硅基流动";
+        if (Settings.ASR_OPENAI.equals(type)) return "OpenAI";
+        if (Settings.ASR_GROQ.equals(type)) return "Groq";
+        if (Settings.ASR_CUSTOM.equals(type)) return "自定义";
+        return "DeepSeek";
+    }
+
+    private void editCustomPrompt() {
+        Widgets.showInput(this, "自定义系统提示词",
+                "追加到默认提示词后，例如“用小学生能懂的话解释”",
+                settings.getCustomPrompt(), false, value -> {
+                    settings.setCustomPrompt(value);
+                    refreshValues();
+                    Ui.toast(this, TextUtils.isEmpty(value) ? "已清除" : "已保存，下一条生效");
+                });
     }
 
     private void chooseAsrPreset(View anchor) {

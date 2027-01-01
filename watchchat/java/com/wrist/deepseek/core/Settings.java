@@ -26,6 +26,12 @@ public class Settings {
     public static final String SILICONFLOW_ASR_ENDPOINT = "https://api.siliconflow.cn/v1/audio/transcriptions";
     public static final String SILICONFLOW_ASR_MODEL = "TeleAI/TeleSpeechASR";
     private static final String OLD_DEFAULT_ASR_MODEL = "FunAudioLLM/SenseVoiceSmall";
+
+    public static final String ASR_DEEPSEEK = "deepseek";
+    public static final String ASR_SILICONFLOW = "siliconflow";
+    public static final String ASR_OPENAI = "openai";
+    public static final String ASR_GROQ = "groq";
+    public static final String ASR_CUSTOM = "custom";
     public static final String THINKING_EFFORT_LOW = "low";
     public static final String THINKING_EFFORT_HIGH = "high";
     public static final String THINKING_EFFORT_MAX = "max";
@@ -58,6 +64,7 @@ public class Settings {
             }
             e.apply();
         }
+        ensureAsrProfiles();
     }
 
     private String s(String key, String def) {
@@ -83,6 +90,30 @@ public class Settings {
             this.model = model;
             this.modelDisplayName = modelDisplayName;
             this.apiKey = apiKey;
+        }
+    }
+
+    /** 一套独立的语音识别配置：接口、模型与 Key，可与聊天供应商不同厂商。 */
+    public static final class AsrProfile {
+        public final String id;
+        public final String name;
+        public final String type;
+        public final String endpoint;
+        public final String model;
+        public final String apiKey;
+
+        AsrProfile(String id, String name, String type, String endpoint,
+                   String model, String apiKey) {
+            this.id = id;
+            this.name = name;
+            this.type = type;
+            this.endpoint = endpoint;
+            this.model = model;
+            this.apiKey = apiKey;
+        }
+
+        public boolean isDeepSeek() {
+            return ASR_DEEPSEEK.equals(type);
         }
     }
 
@@ -392,12 +423,208 @@ public class Settings {
         return !TextUtils.isEmpty(getApiKey());
     }
 
+    public List<AsrProfile> getAsrProfiles() {
+        List<AsrProfile> result = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(s("asr_profiles_v1", ""));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String id = o.optString("id", "");
+                if (TextUtils.isEmpty(id)) continue;
+                result.add(new AsrProfile(
+                        id,
+                        o.optString("name", "语音配置"),
+                        normalizeAsrType(o.optString("type", ASR_CUSTOM)),
+                        o.optString("endpoint", "").trim(),
+                        o.optString("model", "").trim(),
+                        secrets.decrypt(o.optString("key", ""))));
+            }
+        } catch (Throwable ignored) {
+        }
+        if (result.isEmpty()) {
+            ensureAsrProfiles();
+            return getAsrProfiles();
+        }
+        return result;
+    }
+
+    public AsrProfile getActiveAsrProfile() {
+        String active = s("active_asr_profile", "");
+        List<AsrProfile> profiles = getAsrProfiles();
+        for (AsrProfile profile : profiles) {
+            if (profile.id.equals(active)) return profile;
+        }
+        AsrProfile first = profiles.get(0);
+        p.edit().putString("active_asr_profile", first.id).apply();
+        return first;
+    }
+
+    public String getActiveAsrProfileId() {
+        return getActiveAsrProfile().id;
+    }
+
+    public String getActiveAsrProfileName() {
+        return getActiveAsrProfile().name;
+    }
+
+    public void switchAsrProfile(String id) {
+        for (AsrProfile profile : getAsrProfiles()) {
+            if (profile.id.equals(id)) {
+                p.edit().putString("active_asr_profile", id).apply();
+                return;
+            }
+        }
+    }
+
+    public AsrProfile createAsrProfile(String name, String type) {
+        String normalized = normalizeAsrType(type);
+        String safeName = TextUtils.isEmpty(name) || name.trim().isEmpty()
+                ? asrProfileName(normalized) : name.trim();
+        AsrProfile profile = new AsrProfile(
+                "asr-" + UUID.randomUUID().toString(),
+                safeName, normalized,
+                asrDefaultEndpoint(normalized),
+                asrDefaultModel(normalized), "");
+        List<AsrProfile> profiles = new ArrayList<>(getAsrProfiles());
+        profiles.add(profile);
+        writeAsrProfiles(profiles);
+        p.edit().putString("active_asr_profile", profile.id).apply();
+        return profile;
+    }
+
+    public void renameAsrProfile(String id, String name) {
+        if (TextUtils.isEmpty(name) || name.trim().isEmpty()) return;
+        saveAsrProfile(rebuild(getAsrProfile(id), name.trim(), null, null, null, null));
+    }
+
+    public boolean deleteAsrProfile(String id) {
+        List<AsrProfile> profiles = getAsrProfiles();
+        if (profiles.size() <= 1) return false;
+        List<AsrProfile> kept = new ArrayList<>();
+        boolean found = false;
+        for (AsrProfile profile : profiles) {
+            if (profile.id.equals(id)) found = true;
+            else kept.add(profile);
+        }
+        if (!found) return false;
+        writeAsrProfiles(kept);
+        if (id.equals(s("active_asr_profile", ""))) {
+            p.edit().putString("active_asr_profile", kept.get(0).id).apply();
+        }
+        return true;
+    }
+
+    private AsrProfile getAsrProfile(String id) {
+        for (AsrProfile profile : getAsrProfiles()) {
+            if (profile.id.equals(id)) return profile;
+        }
+        return null;
+    }
+
+    private AsrProfile rebuild(AsrProfile base, String name, String type,
+                               String endpoint, String model, String apiKey) {
+        if (base == null) return null;
+        return new AsrProfile(base.id,
+                name == null ? base.name : name,
+                type == null ? base.type : normalizeAsrType(type),
+                endpoint == null ? base.endpoint : endpoint.trim(),
+                model == null ? base.model : model.trim(),
+                apiKey == null ? base.apiKey : apiKey.trim());
+    }
+
+    private void saveAsrProfile(AsrProfile config) {
+        if (config == null) return;
+        List<AsrProfile> updated = new ArrayList<>();
+        boolean replaced = false;
+        for (AsrProfile profile : getAsrProfiles()) {
+            if (profile.id.equals(config.id)) {
+                updated.add(config);
+                replaced = true;
+            } else {
+                updated.add(profile);
+            }
+        }
+        if (!replaced) updated.add(config);
+        writeAsrProfiles(updated);
+    }
+
+    private void writeAsrProfiles(List<AsrProfile> profiles) {
+        JSONArray arr = new JSONArray();
+        try {
+            for (AsrProfile profile : profiles) {
+                JSONObject o = new JSONObject();
+                o.put("id", profile.id);
+                o.put("name", profile.name);
+                o.put("type", profile.type);
+                o.put("endpoint", profile.endpoint);
+                o.put("model", profile.model);
+                o.put("key", secrets.encrypt(profile.apiKey));
+                arr.put(o);
+            }
+            p.edit().putString("asr_profiles_v1", arr.toString()).apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 把旧的单套平铺 ASR 设置迁移成第一个档案。 */
+    private void ensureAsrProfiles() {
+        if (!TextUtils.isEmpty(s("asr_profiles_v1", ""))) return;
+        String type = normalizeAsrType(s("asr_preset", ASR_DEEPSEEK));
+        String endpoint = s("asr_endpoint", DEFAULT_ASR_ENDPOINT).trim();
+        if (endpoint.isEmpty()) endpoint = DEFAULT_ASR_ENDPOINT;
+        if (endpoint.contains("api.deepseek.com/v1/tools/asr")) type = ASR_DEEPSEEK;
+        String model = s("asr_model", DEFAULT_ASR_MODEL).trim();
+        if (model.isEmpty()) model = asrDefaultModel(type);
+        AsrProfile migrated = new AsrProfile("asr-default", asrProfileName(type), type,
+                endpoint, model, secrets.decrypt(s("asr_key", "")));
+        writeAsrProfiles(java.util.Collections.singletonList(migrated));
+        p.edit().putString("active_asr_profile", migrated.id)
+                .remove("asr_key").remove("asr_endpoint")
+                .remove("asr_model").remove("asr_preset").apply();
+    }
+
+    private static String normalizeAsrType(String type) {
+        if (ASR_DEEPSEEK.equals(type) || ASR_SILICONFLOW.equals(type)
+                || ASR_OPENAI.equals(type) || ASR_GROQ.equals(type)) return type;
+        return ASR_CUSTOM;
+    }
+
+    private static String asrProfileName(String type) {
+        if (ASR_SILICONFLOW.equals(type)) return "硅基流动";
+        if (ASR_OPENAI.equals(type)) return "OpenAI Whisper";
+        if (ASR_GROQ.equals(type)) return "Groq Whisper";
+        if (ASR_CUSTOM.equals(type)) return "自定义 ASR";
+        return "DeepSeek 官方 ASR";
+    }
+
+    private static String asrDefaultEndpoint(String type) {
+        if (ASR_SILICONFLOW.equals(type)) return SILICONFLOW_ASR_ENDPOINT;
+        if (ASR_OPENAI.equals(type)) return "https://api.openai.com/v1/audio/transcriptions";
+        if (ASR_GROQ.equals(type)) return "https://api.groq.com/openai/v1/audio/transcriptions";
+        if (ASR_CUSTOM.equals(type)) return SILICONFLOW_ASR_ENDPOINT;
+        return DEFAULT_ASR_ENDPOINT;
+    }
+
+    private static String asrDefaultModel(String type) {
+        if (ASR_SILICONFLOW.equals(type)) return SILICONFLOW_ASR_MODEL;
+        if (ASR_OPENAI.equals(type)) return "whisper-1";
+        if (ASR_GROQ.equals(type)) return "whisper-large-v3-turbo";
+        if (ASR_CUSTOM.equals(type)) return SILICONFLOW_ASR_MODEL;
+        return DEFAULT_ASR_MODEL;
+    }
+
     public String getAsrKey() {
-        return secrets.decrypt(s("asr_key", ""));
+        AsrProfile active = getActiveAsrProfile();
+        if (!TextUtils.isEmpty(active.apiKey)) return active.apiKey;
+        // 官方 ASR 直接复用聊天的 DeepSeek Key，不必重复填写。
+        return active.isDeepSeek() ? getDeepSeekKey() : "";
     }
 
     public void setAsrKey(String value) {
-        p.edit().putString("asr_key", secrets.encrypt(value == null ? "" : value.trim())).apply();
+        AsrProfile active = getActiveAsrProfile();
+        saveAsrProfile(rebuild(active, null, null, null, null,
+                value == null ? "" : value.trim()));
     }
 
     public String getDeepSeekBase() {
@@ -552,48 +779,53 @@ public class Settings {
     }
 
     public String getAsrEndpoint() {
-        String v = s("asr_endpoint", DEFAULT_ASR_ENDPOINT).trim();
-        if (v.isEmpty()) v = DEFAULT_ASR_ENDPOINT;
-        return v;
+        String v = getActiveAsrProfile().endpoint;
+        return v.isEmpty() ? DEFAULT_ASR_ENDPOINT : v;
     }
 
+    /** 改接口地址意味着这套配置已不再是预设厂商，类型转为自定义。 */
     public void setAsrEndpoint(String value) {
-        p.edit().putString("asr_endpoint", value == null ? "" : value.trim()).apply();
+        AsrProfile active = getActiveAsrProfile();
+        String next = value == null ? "" : value.trim();
+        String type = active.type;
+        if (!next.equals(active.endpoint)) {
+            type = matchPresetType(next);
+        }
+        saveAsrProfile(rebuild(active, null, type, next, active.model, active.apiKey));
     }
 
     public String getAsrModel() {
-        String v = s("asr_model", DEFAULT_ASR_MODEL).trim();
-        return v.isEmpty() ? DEFAULT_ASR_MODEL : v;
+        String v = getActiveAsrProfile().model;
+        return v.isEmpty() ? asrDefaultModel(getActiveAsrProfile().type) : v;
     }
 
     public void setAsrModel(String value) {
-        p.edit().putString("asr_model", value == null ? "" : value.trim()).apply();
+        AsrProfile active = getActiveAsrProfile();
+        saveAsrProfile(rebuild(active, null, null, null,
+                value == null ? "" : value.trim(), active.apiKey));
     }
 
     public String getAsrPreset() {
-        return s("asr_preset", "siliconflow");
+        return getActiveAsrProfile().type;
     }
 
     public boolean isDeepSeekAsr() {
-        return "deepseek".equals(getAsrPreset())
-                || getAsrEndpoint().contains("api.deepseek.com/v1/tools/asr");
+        return getActiveAsrProfile().isDeepSeek();
+    }
+
+    private static String matchPresetType(String endpoint) {
+        if (endpoint.contains("api.deepseek.com")) return ASR_DEEPSEEK;
+        if (endpoint.contains("api.siliconflow.cn")) return ASR_SILICONFLOW;
+        if (endpoint.contains("api.openai.com")) return ASR_OPENAI;
+        if (endpoint.contains("api.groq.com")) return ASR_GROQ;
+        return ASR_CUSTOM;
     }
 
     public void applyAsrPreset(String preset) {
-        if ("deepseek".equals(preset)) {
-            setAsrEndpoint(DEFAULT_ASR_ENDPOINT);
-            setAsrModel(DEFAULT_ASR_MODEL);
-        } else if ("siliconflow".equals(preset)) {
-            setAsrEndpoint(SILICONFLOW_ASR_ENDPOINT);
-            setAsrModel(SILICONFLOW_ASR_MODEL);
-        } else if ("openai".equals(preset)) {
-            setAsrEndpoint("https://api.openai.com/v1/audio/transcriptions");
-            setAsrModel("whisper-1");
-        } else if ("groq".equals(preset)) {
-            setAsrEndpoint("https://api.groq.com/openai/v1/audio/transcriptions");
-            setAsrModel("whisper-large-v3-turbo");
-        }
-        p.edit().putString("asr_preset", preset).apply();
+        String type = normalizeAsrType(preset);
+        AsrProfile active = getActiveAsrProfile();
+        saveAsrProfile(rebuild(active, null, type,
+                asrDefaultEndpoint(type), asrDefaultModel(type), active.apiKey));
     }
 
     public boolean isWhisperMode() {
