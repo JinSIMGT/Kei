@@ -26,6 +26,13 @@ public class DeepSeekClient {
 
         void onStatus(String status);
 
+        /**
+         * 本轮请求实际消耗的 token（来自服务端 usage）。DeepSeek 流式响应的最后一个
+         * chunk 会带 usage，无需额外参数。旧实现可以忽略这个回调。
+         */
+        default void onUsage(int promptTokens, int completionTokens, int totalTokens) {
+        }
+
         void onDone(String content, String reasoning, String finishReason);
 
         void onError(String message);
@@ -80,6 +87,10 @@ public class DeepSeekClient {
     private volatile HttpURLConnection active;
     private volatile AdbShellClient activeAdb;
     private volatile boolean cancelled;
+    /** 最近一次收到的 usage；跨工具轮取最后一轮（最接近当前上下文）的值。 */
+    private int lastPromptTokens;
+    private int lastCompletionTokens;
+    private int lastTotalTokens;
 
     public void cancel() {
         cancelled = true;
@@ -379,6 +390,9 @@ public class DeepSeekClient {
                                      StreamCallback callback) {
         cancelled = false;
         activeAdb = adb;
+        lastPromptTokens = 0;
+        lastCompletionTokens = 0;
+        lastTotalTokens = 0;
         String key = s.getApiKey();
         if (TextUtils.isEmpty(key)) {
             activeAdb = null;
@@ -484,6 +498,14 @@ public class DeepSeekClient {
                         if (!cancelled) callback.onError(message == null || message.isEmpty() ? "生成失败" : message);
                         return;
                     }
+                    // usage 出现在最后一个 chunk；某些供应商会单独发一个 choices 为空的
+                    // usage chunk，所以要在过滤 choices 之前读取。
+                    JSONObject usage = event.optJSONObject("usage");
+                    if (usage != null) lastPromptTokens = usage.optInt("prompt_tokens", lastPromptTokens);
+                    if (usage != null) {
+                        lastCompletionTokens = usage.optInt("completion_tokens", lastCompletionTokens);
+                        lastTotalTokens = usage.optInt("total_tokens", lastTotalTokens);
+                    }
                     JSONArray choices = event.optJSONArray("choices");
                     if (choices == null || choices.length() == 0) continue;
                     JSONObject choice = choices.optJSONObject(0);
@@ -539,6 +561,7 @@ public class DeepSeekClient {
                     }
                     String finalContent = content.toString() + trace;
                     callback.onDelta(finalContent, reasoning.toString());
+                    notifyUsage(callback);
                     callback.onDone(finalContent, reasoning.toString(), finish);
                     return;
                 }
@@ -666,6 +689,15 @@ public class DeepSeekClient {
     private static String shortCommand(String command) {
         String clean = command.replace('\n', ' ').replace('\r', ' ').trim();
         return clean.length() > 52 ? clean.substring(0, 52) + "…" : clean;
+    }
+
+    private void notifyUsage(StreamCallback callback) {
+        if (lastPromptTokens <= 0 && lastCompletionTokens <= 0 && lastTotalTokens <= 0) return;
+        try {
+            callback.onUsage(lastPromptTokens, lastCompletionTokens, lastTotalTokens);
+        } catch (Throwable ignored) {
+            // 用量只是展示信息，不能影响正常回复
+        }
     }
 
     private static JSONArray localTools(boolean hasContext, boolean hasAdb) throws Exception {

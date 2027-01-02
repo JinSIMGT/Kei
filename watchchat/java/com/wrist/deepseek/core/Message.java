@@ -8,6 +8,10 @@ public class Message {
     public String reasoning;
     /** JSON array of web-search sources, empty when this message was not searched. */
     public String sources;
+    /** 本轮请求服务端返回的 prompt tokens（即上下文长度）；0 表示未知。 */
+    public int promptTokens;
+    /** 本轮请求服务端返回的 total_tokens（prompt + completion）；0 表示未知。 */
+    public int totalTokens;
     /** Transient UI state; not persisted. */
     public boolean searching;
     public String searchNote;

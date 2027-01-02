@@ -63,6 +63,9 @@ public class MainActivity extends ScaledActivity implements MessageViewHolder.Ho
     private static final int REQ_HISTORY = 72;
     private static final int REQ_SETTINGS = 73;
     private static final int REQ_FULLSCREEN_INPUT = 74;
+    /** 顶部栏每个按钮的宽高，统一尺寸让描边高度一致。 */
+    private static final int TOP_BTN_W = 38;
+    private static final int TOP_BTN_H = 26;
 
     private App app;
     private Settings settings;
@@ -112,6 +115,8 @@ public class MainActivity extends ScaledActivity implements MessageViewHolder.Ho
     private String streamStatus = "";
     private boolean streamUiScheduled;
     private long lastDbWrite;
+    private int lastPromptTokens;
+    private int lastTotalTokens;
     private DeepSeekClient activeClient;
     private boolean autoScroll = true;
     private boolean userTouching;
@@ -175,6 +180,16 @@ public class MainActivity extends ScaledActivity implements MessageViewHolder.Ho
         settings = app.settings;
         store = app.store;
         modelPicker = new ModelPickerPopup(this, settings, this::refreshTop);
+        modelPicker.setUsageSource(() -> {
+            if (streaming && lastPromptTokens > 0) {
+                return new int[]{lastPromptTokens, lastTotalTokens, 0};
+            }
+            if (conversationId > 0) {
+                int[] stored = store.latestUsage(conversationId);
+                if (stored != null) return new int[]{stored[0], stored[1], 0};
+            }
+            return null;
+        });
         setupWindow();
         buildUi();
         initTts();
@@ -368,45 +383,50 @@ public class MainActivity extends ScaledActivity implements MessageViewHolder.Ho
 
         titleView = Ui.mediumText(this, "Kei", 13, Ui.TEXT);
         titleView.setSingleLine(true);
+        titleView.setGravity(Gravity.CENTER_VERTICAL);
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        titleView.setPadding(Ui.dp(this, 4), 0, 0, 0);
-        titleView.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
+        titleView.setPadding(Ui.dp(this, 5), 0, Ui.dp(this, 5), 0);
+        titleView.setBackground(Ui.outlinedRipple(0x22FFFFFF, Ui.BORDER, Ui.CONTROL_RADIUS, this));
         titleView.setClickable(true);
         titleView.setContentDescription("选择对话模型");
         titleView.setOnClickListener(v -> modelPicker.toggle(titleView));
-        bar.addView(titleView, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        bar.addView(titleView, new LinearLayout.LayoutParams(0, Ui.dp(this, TOP_BTN_H), 1));
 
         modeButton = Ui.mediumText(this, "模式", 10, Ui.TEXT);
         modeButton.setGravity(Gravity.CENTER);
-        modeButton.setBackground(Ui.roundStroke(Color.BLACK, Ui.CONTROL_RADIUS, Ui.BORDER, 1, this));
+        modeButton.setBackground(Ui.outlinedRipple(0x22FFFFFF, Ui.BORDER, Ui.CONTROL_RADIUS, this));
         modeButton.setClickable(true);
         modeButton.setContentDescription("回答模式与联网搜索");
         modeButton.setOnClickListener(v -> toggleModePicker());
-        bar.addView(modeButton, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 22)));
+        bar.addView(modeButton, topButtonSlot());
 
         TextView create = topButton("新建");
         create.setOnClickListener(v -> newChat());
-        bar.addView(create, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 26)));
+        bar.addView(create, topButtonSlot());
 
         TextView history = topButton("历史");
         history.setContentDescription("对话历史");
         history.setOnClickListener(v -> openHistory());
-        bar.addView(history, new LinearLayout.LayoutParams(Ui.dp(this, 38), Ui.dp(this, 26)));
+        bar.addView(history, topButtonSlot());
 
         TextView settings = topButton("设置");
         settings.setContentDescription("设置");
         settings.setOnClickListener(v -> openSettings(null));
-        bar.addView(settings, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 26)));
+        bar.addView(settings, topButtonSlot());
 
         return bar;
+    }
+
+    /** 顶部栏文字按钮的统一槽位：四边等宽等高，间距保持原样（不留 margin）。 */
+    private LinearLayout.LayoutParams topButtonSlot() {
+        return new LinearLayout.LayoutParams(Ui.dp(this, TOP_BTN_W), Ui.dp(this, TOP_BTN_H));
     }
 
     private TextView topButton(String text) {
         TextView button = Ui.text(this, text, 11, Ui.TEXT);
         button.setGravity(Gravity.CENTER);
         button.setIncludeFontPadding(false);
-        button.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, this));
+        button.setBackground(Ui.outlinedRipple(0x22FFFFFF, Ui.BORDER, Ui.CONTROL_RADIUS, this));
         button.setClickable(true);
         button.setContentDescription(text);
         return button;
@@ -776,6 +796,8 @@ public class MainActivity extends ScaledActivity implements MessageViewHolder.Ho
         abortStream();
         conversationId = id;
         settings.setLastConversation(id);
+        lastPromptTokens = 0;
+        lastTotalTokens = 0;
         autoScroll = true;
         renderHistory();
         if (animate) scrollToBottom();
@@ -784,6 +806,8 @@ public class MainActivity extends ScaledActivity implements MessageViewHolder.Ho
     private void startEmptySpace() {
         abortStream();
         conversationId = 0;
+        lastPromptTokens = 0;
+        lastTotalTokens = 0;
         input.setText("");
         messageList.removeAllViews();
         holders.clear();
@@ -1089,6 +1113,21 @@ public class MainActivity extends ScaledActivity implements MessageViewHolder.Ho
                                 streamUiScheduled = true;
                                 App.MAIN.postDelayed(streamRender, 45);
                             }
+                        });
+                    }
+
+                    @Override
+                    public void onUsage(int promptTokens, int completionTokens, int totalTokens) {
+                        App.MAIN.post(() -> {
+                            if (!streaming || streamingMsgId != msgId) return;
+                            lastPromptTokens = promptTokens;
+                            lastTotalTokens = totalTokens;
+                            if (streamingMsg != null) {
+                                streamingMsg.promptTokens = promptTokens;
+                                streamingMsg.totalTokens = totalTokens;
+                            }
+                            store.updateUsage(msgId, promptTokens, totalTokens);
+                            modelPicker.refreshButton();
                         });
                     }
 
