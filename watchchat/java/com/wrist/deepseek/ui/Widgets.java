@@ -39,6 +39,9 @@ public final class Widgets {
         void onConfirm();
     }
 
+    /** 传给 Item 表示"这一项不要图标，只显示文字"。 */
+    public static final int NO_ICON = -1;
+
     public static class Item {
         public final String label;
         public final int icon;
@@ -106,24 +109,29 @@ public final class Widgets {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(Ui.dp(a, 9), 0, Ui.dp(a, 7), 0);
-            row.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, a));
+            row.setBackground(Ui.outlinedRipple(item.danger ? 0x22FF7373 : 0x22FFFFFF,
+                    item.danger ? Ui.ERROR : Ui.BORDER, Ui.CONTROL_RADIUS, a));
             row.setClickable(true);
-            IconView icon = new IconView(a, item.icon,
-                    item.danger ? Ui.ERROR : item.color == Ui.ACCENT ? Ui.ACCENT : Ui.MUTED, 20);
-            row.addView(icon);
+            if (item.icon != NO_ICON) {
+                IconView icon = new IconView(a, item.icon,
+                        item.danger ? Ui.ERROR : item.color == Ui.ACCENT ? Ui.ACCENT : Ui.MUTED, 20);
+                row.addView(icon);
+            }
             TextView label = Ui.text(a, item.label, 14,
                     item.danger ? Ui.ERROR : item.color);
             label.setSingleLine(true);
             label.setEllipsize(TextUtils.TruncateAt.END);
-            label.setPadding(Ui.dp(a, 11), 0, 0, 0);
+            if (item.icon != NO_ICON) label.setPadding(Ui.dp(a, 11), 0, 0, 0);
             row.addView(label, new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             row.setOnClickListener(v -> {
                 popup.dismiss();
                 callback.onItem(index);
             });
-            list.addView(row, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, 44)));
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, 42));
+            rowLp.bottomMargin = Ui.dp(a, 2);
+            list.addView(row, rowLp);
         }
         panel.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, listHeight));
@@ -195,12 +203,15 @@ public final class Widgets {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(Ui.dp(a, 12), 0, Ui.dp(a, 12), 0);
-            row.setBackground(Ui.ripple(0x22FFFFFF, Ui.CONTROL_RADIUS, a));
+            row.setBackground(Ui.outlinedRipple(item.danger ? 0x22FF7373 : 0x22FFFFFF,
+                    item.danger ? Ui.ERROR : Ui.BORDER, Ui.CONTROL_RADIUS, a));
             row.setClickable(true);
-            IconView icon = new IconView(a, item.icon, item.danger ? Ui.ERROR : Ui.MUTED, 21);
-            row.addView(icon);
+            if (item.icon != NO_ICON) {
+                IconView icon = new IconView(a, item.icon, item.danger ? Ui.ERROR : Ui.MUTED, 21);
+                row.addView(icon);
+            }
             TextView label = Ui.text(a, item.label, 15, item.danger ? Ui.ERROR : item.color);
-            label.setPadding(Ui.dp(a, 13), 0, 0, 0);
+            if (item.icon != NO_ICON) label.setPadding(Ui.dp(a, 13), 0, 0, 0);
             row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             row.setOnClickListener(v -> dismissSheet(d, panel, w, callback, index));
             LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(

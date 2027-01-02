@@ -1,6 +1,5 @@
 package com.wrist.deepseek.ui;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -15,7 +14,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.wrist.deepseek.App;
-import com.wrist.deepseek.R;
 import com.wrist.deepseek.core.ChatStore;
 import com.wrist.deepseek.core.Conversation;
 import com.wrist.deepseek.core.Settings;
@@ -58,6 +56,18 @@ public class HistoryActivity extends ScaledActivity {
         w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
     }
 
+    /** 顶部栏文字按钮：与主界面顶部栏一致的描边样式。 */
+    private TextView barButton(String text) {
+        TextView button = Ui.text(this, text, 11, Ui.TEXT);
+        button.setGravity(Gravity.CENTER);
+        button.setIncludeFontPadding(false);
+        button.setPadding(Ui.dp(this, 9), 0, Ui.dp(this, 9), 0);
+        button.setBackground(Ui.outlinedRipple(0x22FFFFFF, Ui.BORDER, Ui.CONTROL_RADIUS, this));
+        button.setClickable(true);
+        button.setContentDescription(text);
+        return button;
+    }
+
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -74,24 +84,26 @@ public class HistoryActivity extends ScaledActivity {
         root.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 45)));
 
-        IconView back = new IconView(this, IconView.BACK, Ui.TEXT, 34);
-        back.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
+        TextView back = barButton("返回");
+        back.setContentDescription("返回");
         back.setOnClickListener(v -> finish());
-        bar.addView(back, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+        bar.addView(back, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 26)));
         TextView title = Ui.mediumText(this, "对话", 16, Ui.TEXT);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         tlp.leftMargin = Ui.dp(this, 6);
         bar.addView(title, tlp);
-        IconView plus = new IconView(this, IconView.PLUS, Ui.TEXT, 34);
-        plus.setBackground(Ui.ripple(0x1FFFFFFF, Ui.CONTROL_RADIUS, this));
+        TextView plus = barButton("新建");
+        plus.setContentDescription("新建对话");
         plus.setOnClickListener(v -> {
             Intent data = new Intent();
             data.putExtra("conversation_id", 0L);
             setResult(RESULT_OK, data);
             finish();
         });
-        bar.addView(plus, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+        bar.addView(plus, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 26)));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -122,14 +134,10 @@ public class HistoryActivity extends ScaledActivity {
             LinearLayout empty = new LinearLayout(this);
             empty.setOrientation(LinearLayout.VERTICAL);
             empty.setGravity(Gravity.CENTER);
-            empty.setPadding(0, Ui.dp(this, 70), 0, 0);
-            IconView icon = new IconView(this, IconView.HISTORY, Ui.DIM, 40);
-            empty.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+            empty.setPadding(0, Ui.dp(this, 96), 0, 0);
             TextView t = Ui.mediumText(this, "还没有对话", 15, Ui.MUTED);
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            tlp.topMargin = Ui.dp(this, 10);
-            empty.addView(t, tlp);
+            empty.addView(t, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             TextView s = Ui.text(this, "回到聊天，说点什么吧", 11, Ui.DIM);
             LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -142,14 +150,17 @@ public class HistoryActivity extends ScaledActivity {
         for (Conversation c : conversations) {
             list.addView(buildRow(c));
         }
-        clearAll = new TextView(this);
-        ((TextView) clearAll).setText("清空全部对话");
-        ((TextView) clearAll).setTextSize(12);
-        ((TextView) clearAll).setTextColor(Ui.ERROR);
-        ((TextView) clearAll).setGravity(Gravity.CENTER);
-        ((TextView) clearAll).setBackground(Ui.ripple(0x22FF7373, Ui.CONTROL_RADIUS, this));
-        ((TextView) clearAll).setClickable(true);
-        ((TextView) clearAll).setOnClickListener(v -> clearAll());
+        TextView clear = new TextView(this);
+        clear.setText("清空全部对话");
+        clear.setTextSize(12);
+        clear.setTextColor(Ui.ERROR);
+        clear.setGravity(Gravity.CENTER);
+        clear.setIncludeFontPadding(false);
+        clear.setBackground(Ui.outlinedRipple(0x22FF7373, Ui.ERROR, Ui.CONTROL_RADIUS, this));
+        clear.setClickable(true);
+        clear.setContentDescription("清空全部对话");
+        clear.setOnClickListener(v -> clearAll());
+        clearAll = clear;
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 42));
         clp.topMargin = Ui.dp(this, 14);
@@ -208,8 +219,8 @@ public class HistoryActivity extends ScaledActivity {
 
     private void showActions(View anchor, Conversation c) {
         List<Widgets.Item> items = new ArrayList<>();
-        items.add(new Widgets.Item("重命名", IconView.EDIT));
-        items.add(new Widgets.Item("删除", IconView.TRASH, Ui.ERROR, true));
+        items.add(new Widgets.Item("重命名", Widgets.NO_ICON));
+        items.add(new Widgets.Item("删除", Widgets.NO_ICON, Ui.ERROR, true));
         Widgets.showMenu(this, anchor, c.title, items, index -> {
             if (index == 0) {
                 Widgets.showInput(this, "重命名对话", "输入标题", c.title, false, value -> {
