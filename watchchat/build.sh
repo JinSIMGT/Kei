@@ -6,8 +6,8 @@ SIBLING_BUILD="$(cd ../.. && pwd)/build"
 # 工具链优先取仓库内 build/toolchain，其次取仓库上一级
 TC="${TC:-$ROOT/build/toolchain}"
 [ -d "$TC" ] || TC="$SIBLING_BUILD/toolchain"
-VERSION_CODE=13
-VERSION_NAME=2.0.0
+VERSION_CODE=14
+VERSION_NAME=2.1.0
 APK_NAME="Kei-v${VERSION_NAME}.apk"
 
 if [ -x "$TC/aapt2" ]; then

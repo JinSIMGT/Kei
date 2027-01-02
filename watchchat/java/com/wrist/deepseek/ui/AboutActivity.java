@@ -127,13 +127,21 @@ public class AboutActivity extends ScaledActivity {
         TextView changelog = Ui.mediumText(this, "版本更新", 12, Ui.MUTED);
         content.addView(changelog);
 
-        String version = "2.0.0";
+        String version = "2.1.0";
         try {
             version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (PackageManager.NameNotFoundException ignored) {
         }
 
         addVersion("v" + version, true,
+                "模型切换弹窗底部显示真实上下文剩余量（如「剩 214.4K」），点按查看 prompt、生成、合计、上限与占比；数字取自服务端 usage，不按字符估算",
+                "每条回复记录 prompt_tokens 与 total_tokens，重启后仍能查看上下文用量",
+                "弹窗动作行与聊天页顶部栏统一改为描边按钮，按钮尺寸统一，与对话框确认按钮同一套样式",
+                "对话历史界面改为纯文字：返回 / 新建 文字按钮，长按菜单去掉图标，清空按钮加红色描边",
+                "浮动菜单（模式、思考强度等）各行加描边，危险项用红色描边",
+                "更换启动图标为青色 K 标");
+
+        addVersion("v2.0.0", false,
                 "首个正式版：结束 -special 特别版序列，由 v1.8.3 直接升至 v2.0.0",
                 "应用定名 Kei，applicationId 为 com.jinsimigt.kei",
                 "修复首次填写的 DeepSeek Key 只存旧字段、不进配置档案，导致保存后仍提示未配置",

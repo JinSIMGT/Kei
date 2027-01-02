@@ -75,15 +75,15 @@ bash setup-toolchain.sh --force  # 忽略已有文件，全部重下
 
 > 签名 keystore 沿用历史文件名 `Kai-debug.keystore`，**不要改名或重新生成**，否则签名变更会导致老用户无法覆盖升级。
 
-产物：`watchchat/build/Kei-v2.0.0.apk`，同时复制到 `out/`。
+产物：`watchchat/build/Kei-v2.1.0.apk`，同时复制到 `out/`。
 
 ## 安装
 
 ```bash
-adb install out/Kei-v2.0.0.apk
+adb install out/Kei-v2.1.0.apk
 ```
 
-新版 applicationId 为 `com.jinsimigt.kei`，与旧版不同；Android 会将它作为独立应用安装，旧版应用数据不会自动迁移。
+2.0.0 起 applicationId 为 `com.jinsimigt.kei`，与更早的 `com.wrist.deepseek` 包不同，Android 会作为独立应用安装，旧版数据不会自动迁移。2.1.0 相对 2.0.0 是正常覆盖升级，直接安装即可，聊天记录与设置都会保留。
 
 ## 配置
 
