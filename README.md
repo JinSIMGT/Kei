@@ -34,6 +34,8 @@ watchchat/            源码、资源、构建脚本
   AndroidManifest.xml
   build.sh            无 Gradle 的构建脚本
 out/                  构建产物 APK（不入库，由 Release 提供下载）
+setup-toolchain.sh    恢复本地工具链（下载 + 自检，工具链本身不入库）
+zipalign.py           跨架构的 zipalign 实现（build.sh 会用到）
 ```
 
 ## 构建
@@ -52,6 +54,17 @@ out/                  构建产物 APK（不入库，由 Release 提供下载）
 ```bash
 bash watchchat/build.sh
 ```
+
+工具链不在仓库里（约 62MB），新环境先跑一次恢复脚本：
+
+```bash
+bash setup-toolchain.sh          # 下载并自检
+bash setup-toolchain.sh --force  # 忽略已有文件，全部重下
+```
+
+脚本从 Google 官方源拉 build-tools r36.0.0（取 `d8.jar` / `apksigner.jar`）与 SDK Platform 28（取 `android.jar`，带 SHA-1 校验），再从仓库根目录复制 `zipalign.py`，并探测本机可用的 `aapt2`。重复运行是幂等的，已有的文件不会重下。
+
+> **aapt2 是本项目唯一没有公开下载来源的组件**：官方 build-tools 里的 `aapt2` 是 x86-64 ELF，在 aarch64 Linux（例如手机上跑的 Linux 容器）上会 `Exec format error`。`setup-toolchain.sh` 会按 `AAPT2` → `PATH` → 常见路径依次探测一个**能真正执行**的 `aapt2`（`<cmd> version` 能跑通才算），找到就复制进 `build/toolchain/`，找不到会明确提示需要手动提供。x86-64 机器直接从 build-tools 包里取 `aapt2` 即可。
 
 脚本按以下顺序查找工具链：仓库内 `build/toolchain/` → 仓库上一级 `build/toolchain/` → `PATH`。任一必需工具缺失都会**明确报错并给出修复方式**，不会静默回退。
 

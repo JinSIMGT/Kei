@@ -280,14 +280,22 @@ App 的默认值已经是 `TeleAI/TeleSpeechASR`，一般不用手改。
 bash watchchat/build.sh
 ```
 
+工具链不在仓库里，新环境先恢复一次（幂等，已有文件不会重下）：
+
+```bash
+bash setup-toolchain.sh
+```
+
 依赖工具链（按 `仓库内 build/toolchain/` → `上一级 build/toolchain/` → `PATH` 顺序查找，缺失会明确报错）：
 
 - `build/toolchain/android-28/android.jar`
 - `build/toolchain/aapt2`
-- `build/toolchain/zipalign.py`（内置实现，避免平台二进制架构不匹配）
+- `build/toolchain/zipalign.py`（仓库根目录 `zipalign.py` 的副本，跨架构实现）
 - `build/toolchain/bt35/d8.jar`
 - `build/toolchain/bt35/apksigner.jar`
 - 发布签名 keystore（`Kai-debug.keystore`，沿用历史文件名）
+- `aapt2` 没有公开的稳定下载源：官方 build-tools 里是 x86-64 ELF，aarch64 上无法执行。
+  `setup-toolchain.sh` 会探测本机能真正跑通的 `aapt2`，可用 `AAPT2=/path/to/aapt2` 指定。
 
 发版只需改 `build.sh` 顶部的 `VERSION_CODE` / `VERSION_NAME` / `APP_NAME`。
 
