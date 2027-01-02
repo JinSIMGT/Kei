@@ -240,7 +240,11 @@ public final class AdbShellClient {
         if (length < 0 || length > MAX_PACKET) throw new IOException("ADB 数据包长度无效");
         byte[] data = new byte[length];
         readFully(in, data);
-        if (checksum(data) != expectedChecksum) throw new IOException("ADB 数据包校验失败");
+        // Android 9 起 adbd 不再发送 checksum（该字段恒为 0），仅在对方给了非零值时校验，
+        // 既兼容旧固件又不误判新设备。
+        if (expectedChecksum != 0 && checksum(data) != expectedChecksum) {
+            throw new IOException("ADB 数据包校验失败");
+        }
         return new Packet(command, arg0, arg1, data);
     }
 
