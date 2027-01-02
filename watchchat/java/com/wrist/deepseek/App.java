@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import com.wrist.deepseek.core.ChatStore;
+import com.wrist.deepseek.core.Http;
 import com.wrist.deepseek.core.Settings;
 
 import java.util.concurrent.ExecutorService;
@@ -25,6 +26,11 @@ public class App extends Application {
     public void onCreate() {
         super.onCreate();
         instance = this;
+        try {
+            Http.setUserAgent(getPackageManager()
+                    .getPackageInfo(getPackageName(), 0).versionName);
+        } catch (Throwable ignored) {
+        }
         settings = new Settings(this);
         store = new ChatStore(this);
         store.removePrivateConversations();

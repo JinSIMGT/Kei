@@ -15,7 +15,12 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 public class Http {
-    public static final String UA = "Kei/1.0 (Android)";
+    /** 兜底值；App 启动后会用真实 versionName 覆盖，避免发版时漏改。 */
+    public static String UA = "Kei (Android)";
+
+    public static void setUserAgent(String versionName) {
+        if (versionName != null && !versionName.isEmpty()) UA = "Kei/" + versionName + " (Android)";
+    }
 
     public static HttpURLConnection open(String url, int connectMs, int readMs) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();

@@ -42,19 +42,26 @@ out/                  构建产物 APK（不入库，由 Release 提供下载）
 
 - `android-28/android.jar`
 - `aapt2`
-- `d8` / `r8.jar`
-- `zipalign`
+- `d8.jar`（或 `r8.jar` / `dx`）
+- `zipalign`（脚本内置 `zipalign.py`，避免平台二进制架构不匹配）
 - `apksigner`
+- 发布签名 keystore
 
-默认脚本期望工具链位于仓库上一级的 `build/toolchain`：
+一条命令构建：
 
 ```bash
 bash watchchat/build.sh
 ```
 
-产物：`watchchat/build/Kei-v2.0.0.apk`
+脚本按以下顺序查找工具链：仓库内 `build/toolchain/` → 仓库上一级 `build/toolchain/` → `PATH`。任一必需工具缺失都会**明确报错并给出修复方式**，不会静默回退。
 
-如果没有该目录，请按 `watchchat/build.sh` 顶部的变量准备工具链，或修改路径。
+也可用环境变量覆盖：`TC`（工具链目录）、`AAPT2`、`ANDROID_JAR`、`ZIPALIGN`、`APKSIGNER`、`D8JAR`、`KS`（keystore 路径）。
+
+发版只需修改 `watchchat/build.sh` 顶部的 `VERSION_CODE` / `VERSION_NAME` / `APP_NAME` 三行，产物名、aapt 参数与 `out/` 拷贝会自动跟随。
+
+> 签名 keystore 沿用历史文件名 `Kai-debug.keystore`，**不要改名或重新生成**，否则签名变更会导致老用户无法覆盖升级。
+
+产物：`watchchat/build/Kei-v2.0.0.apk`，同时复制到 `out/`。
 
 ## 安装
 

@@ -280,13 +280,16 @@ App 的默认值已经是 `TeleAI/TeleSpeechASR`，一般不用手改。
 bash watchchat/build.sh
 ```
 
-依赖本仓库已有工具链：
+依赖工具链（按 `仓库内 build/toolchain/` → `上一级 build/toolchain/` → `PATH` 顺序查找，缺失会明确报错）：
 
 - `build/toolchain/android-28/android.jar`
-- `build/toolchain/bt34/aapt2.exe`
-- `build/toolchain/bt34/zipalign.exe`
-- `build/toolchain/bt34/apksigner.bat`
-- `build/toolchain/r8.jar`
+- `build/toolchain/aapt2`
+- `build/toolchain/zipalign.py`（内置实现，避免平台二进制架构不匹配）
+- `build/toolchain/bt35/d8.jar`
+- `build/toolchain/bt35/apksigner.jar`
+- 发布签名 keystore（`Kai-debug.keystore`，沿用历史文件名）
+
+发版只需改 `build.sh` 顶部的 `VERSION_CODE` / `VERSION_NAME` / `APP_NAME`。
 
 产物：
 
@@ -295,7 +298,7 @@ watchchat/build/Kei-v2.0.0.apk
 out/Kei-v2.0.0.apk
 ```
 
-当前 APK 使用 debug keystore 签名，适合个人侧载；如需上架应用商店，请换成正式签名。
+当前 APK 使用 debug keystore 签名，适合个人侧载；如需上架应用商店，请换成正式签名（注意换签名后老用户无法覆盖升级）。
 
 ---
 
